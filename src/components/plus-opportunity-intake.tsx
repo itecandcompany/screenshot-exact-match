@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { ArrowUpRight, CheckCircle2, FilePlus2, ShieldCheck, XCircle } from "lucide-react";
 import {
   isPlatformAdmin,
@@ -9,10 +9,7 @@ import {
   type OpportunitySubmission,
 } from "@/lib/supabase/client";
 import type { OpportunitySubmissionDraft } from "@/lib/opportunity-submissions";
-import {
-  filterOpportunitySubmissions,
-  type OpportunitySubmissionStatusFilter,
-} from "@/lib/opportunity-submission-filters";
+import type { OpportunitySubmissionStatusFilter } from "@/lib/opportunity-submission-filters";
 import { formatOpportunityDate } from "@/lib/opportunity-display";
 import { getSafeExternalUrl } from "@/lib/safe-external-url";
 
@@ -40,7 +37,11 @@ export function PlusOpportunityIntake({ session, onRefresh }: PlusOpportunityInt
   const [draft, setDraft] = useState<OpportunitySubmissionDraft>(emptyDraft);
   const [submissions, setSubmissions] = useState<OpportunitySubmission[]>([]);
   const [submissionSearch, setSubmissionSearch] = useState("");
+  const [appliedSubmissionSearch, setAppliedSubmissionSearch] = useState("");
   const [submissionStatusFilter, setSubmissionStatusFilter] = useState<OpportunitySubmissionStatusFilter>("pending");
+  const [submissionPage, setSubmissionPage] = useState(0);
+  const [hasMoreSubmissions, setHasMoreSubmissions] = useState(false);
+  const [reloadVersion, setReloadVersion] = useState(0);
   const [isAdmin, setIsAdmin] = useState(false);
   const loadSequence = useRef(0);
   const [reviewNotes, setReviewNotes] = useState<Record<string, string>>({});
@@ -49,42 +50,71 @@ export function PlusOpportunityIntake({ session, onRefresh }: PlusOpportunityInt
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
 
-  const loadSubmissions = useCallback(async () => {
-    const sequence = ++loadSequence.current;
-    setLoading(true);
-    try {
-      const admin = await isPlatformAdmin(session);
-      const rows = await listOpportunitySubmissions(
-        session,
-        admin && submissionStatusFilter !== "all" ? submissionStatusFilter : undefined,
-      );
-      if (sequence !== loadSequence.current) return;
-      setIsAdmin(admin);
-      setSubmissions(rows);
-    } catch (cause) {
-      if (sequence === loadSequence.current) {
-        setError(cause instanceof Error ? cause.message : "Could not load opportunity submissions.");
+  const loadSubmissions = useCallback(
+    async (page: number, append: boolean) => {
+      const sequence = ++loadSequence.current;
+      setLoading(true);
+      try {
+        const admin = await isPlatformAdmin(session);
+        const result = await listOpportunitySubmissions(session, {
+          status: admin ? submissionStatusFilter : "all",
+          query: appliedSubmissionSearch,
+          page,
+        });
+        if (sequence !== loadSequence.current) return;
+        setIsAdmin(admin);
+        setSubmissions((current) => (append ? [...current, ...result.items] : result.items));
+        setHasMoreSubmissions(result.hasMore);
+      } catch (cause) {
+        if (sequence === loadSequence.current) {
+          setError(cause instanceof Error ? cause.message : "Could not load opportunity submissions.");
+        }
+      } finally {
+        if (sequence === loadSequence.current) setLoading(false);
       }
-    } finally {
-      if (sequence === loadSequence.current) setLoading(false);
-    }
-  }, [session, submissionStatusFilter]);
+    },
+    [session, submissionStatusFilter, appliedSubmissionSearch],
+  );
 
   useEffect(() => {
-    void loadSubmissions();
+    void loadSubmissions(submissionPage, submissionPage > 0);
     return () => {
       loadSequence.current += 1;
     };
-  }, [loadSubmissions]);
+  }, [loadSubmissions, submissionPage, reloadVersion]);
 
-  const filteredSubmissions = useMemo(
-    () =>
-      filterOpportunitySubmissions(submissions, {
-        query: submissionSearch,
-        status: isAdmin ? submissionStatusFilter : "all",
-      }),
-    [submissions, submissionSearch, submissionStatusFilter, isAdmin],
-  );
+  function refreshSubmissionList() {
+    setSubmissions([]);
+    setHasMoreSubmissions(false);
+    setSubmissionPage(0);
+    setReloadVersion((current) => current + 1);
+  }
+
+  function applySubmissionSearch(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setSubmissions([]);
+    setHasMoreSubmissions(false);
+    setSubmissionPage(0);
+    setAppliedSubmissionSearch(submissionSearch.trim());
+    setReloadVersion((current) => current + 1);
+  }
+
+  function clearSubmissionSearch() {
+    setSubmissionSearch("");
+    setAppliedSubmissionSearch("");
+    setSubmissions([]);
+    setHasMoreSubmissions(false);
+    setSubmissionPage(0);
+    setReloadVersion((current) => current + 1);
+  }
+
+  function changeSubmissionStatus(value: OpportunitySubmissionStatusFilter) {
+    setSubmissionStatusFilter(value);
+    setSubmissions([]);
+    setHasMoreSubmissions(false);
+    setSubmissionPage(0);
+    setReloadVersion((current) => current + 1);
+  }
 
   function updateDraft(field: keyof OpportunitySubmissionDraft, value: string) {
     setDraft((current) => ({ ...current, [field]: value }));
@@ -98,7 +128,8 @@ export function PlusOpportunityIntake({ session, onRefresh }: PlusOpportunityInt
     try {
       await submitOpportunity(session, draft);
       setDraft(emptyDraft);
-      await Promise.all([loadSubmissions(), onRefresh()]);
+      refreshSubmissionList();
+      await onRefresh();
       setNotice("Your opportunity suggestion was sent for source review. It is not public yet.");
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "We could not submit this opportunity.");
@@ -123,7 +154,8 @@ export function PlusOpportunityIntake({ session, onRefresh }: PlusOpportunityInt
         delete next[submissionId];
         return next;
       });
-      await Promise.all([loadSubmissions(), onRefresh()]);
+      refreshSubmissionList();
+      await onRefresh();
       setNotice(
         decision === "approved"
           ? "Source reviewed and opportunity published to the Nextdoor Plus feed."
@@ -323,24 +355,44 @@ export function PlusOpportunityIntake({ session, onRefresh }: PlusOpportunityInt
           )}
         </div>
 
-        <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-end">
-          <label className="min-w-0 flex-1 text-xs font-semibold text-[#617469]">
-            Search submissions
-            <input
-              type="search"
-              value={submissionSearch}
-              onChange={(event) => setSubmissionSearch(event.target.value)}
-              aria-label="Search opportunity submissions"
-              placeholder="Search title, source, location or evidence"
-              className="mt-1.5 w-full rounded-xl border border-[#dce5dd] px-3 py-2.5 text-sm font-normal outline-none focus:border-[#4e9466]"
-            />
-          </label>
+        <form onSubmit={applySubmissionSearch} className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-end">
+          <div className="min-w-0 flex-1">
+            <label className="block text-xs font-semibold text-[#617469]">
+              Search submissions
+              <input
+                type="search"
+                maxLength={120}
+                value={submissionSearch}
+                onChange={(event) => setSubmissionSearch(event.target.value)}
+                aria-label="Search opportunity submissions"
+                placeholder="Search title, source, location or evidence"
+                className="mt-1.5 w-full rounded-xl border border-[#dce5dd] px-3 py-2.5 text-sm font-normal outline-none focus:border-[#4e9466]"
+              />
+            </label>
+            <div className="mt-2 flex flex-wrap gap-2">
+              <button
+                type="submit"
+                className="rounded-lg bg-[#1c5039] px-3 py-2 text-xs font-bold text-white"
+              >
+                Search
+              </button>
+              {(submissionSearch || appliedSubmissionSearch) && (
+                <button
+                  type="button"
+                  onClick={clearSubmissionSearch}
+                  className="rounded-lg border border-[#dce5dd] px-3 py-2 text-xs font-bold text-[#617469]"
+                >
+                  Clear search
+                </button>
+              )}
+            </div>
+          </div>
           {isAdmin && (
             <label className="text-xs font-semibold text-[#617469] sm:w-48">
               Review status
               <select
                 value={submissionStatusFilter}
-                onChange={(event) => setSubmissionStatusFilter(event.target.value as OpportunitySubmissionStatusFilter)}
+                onChange={(event) => changeSubmissionStatus(event.target.value as OpportunitySubmissionStatusFilter)}
                 aria-label="Filter submissions by review status"
                 className="mt-1.5 w-full rounded-xl border border-[#dce5dd] bg-white px-3 py-2.5 text-sm font-normal outline-none focus:border-[#4e9466]"
               >
@@ -351,30 +403,28 @@ export function PlusOpportunityIntake({ session, onRefresh }: PlusOpportunityInt
               </select>
             </label>
           )}
-        </div>
+        </form>
         {!loading && (
           <p className="mb-3 text-xs text-[#7a887e]" aria-live="polite">
-            Showing {filteredSubmissions.length} of {submissions.length} loaded submissions
+            Showing {submissions.length} submissions{submissions.length > 0 && hasMoreSubmissions ? " · More results available" : ""}
           </p>
         )}
 
-        {loading ? (
+        {loading && submissions.length === 0 ? (
           <p className="text-sm text-[#718075]">Loading submissions…</p>
         ) : submissions.length === 0 ? (
           <div className="rounded-xl border border-dashed border-[#cbd9cd] px-4 py-8 text-center text-sm text-[#718075]">
-            {isAdmin
-              ? submissionStatusFilter === "pending"
-                ? "No opportunity suggestions are waiting for review."
-                : "No opportunity suggestions are available in this view."
-              : "Your opportunity suggestions will appear here."}
-          </div>
-        ) : filteredSubmissions.length === 0 ? (
-          <div className="rounded-xl border border-dashed border-[#cbd9cd] px-4 py-8 text-center text-sm text-[#718075]">
-            No submissions match your search or review filter.
+            {appliedSubmissionSearch
+              ? "No submissions match your search or review filter."
+              : isAdmin
+                ? submissionStatusFilter === "pending"
+                  ? "No opportunity suggestions are waiting for review."
+                  : "No opportunity suggestions are available in this view."
+                : "Your opportunity suggestions will appear here."}
           </div>
         ) : (
           <div className="divide-y divide-[#edf1ed]">
-            {filteredSubmissions.map((submission) => {
+            {submissions.map((submission) => {
               const sourceUrl = getSafeExternalUrl(submission.source_url);
               return (
               <article key={submission.id} className="space-y-3 py-5 first:pt-1 last:pb-1">
@@ -459,6 +509,23 @@ export function PlusOpportunityIntake({ session, onRefresh }: PlusOpportunityInt
               </article>
               );
             })}
+          </div>
+        )}
+        {loading && submissions.length > 0 && (
+          <p className="mt-3 text-center text-xs text-[#7a887e]" aria-live="polite">
+            Loading more submissions…
+          </p>
+        )}
+        {hasMoreSubmissions && (
+          <div className="mt-4 flex justify-center">
+            <button
+              type="button"
+              disabled={loading || submitting}
+              onClick={() => setSubmissionPage((current) => current + 1)}
+              className="rounded-xl border border-[#cbd9cd] px-4 py-2.5 text-sm font-bold text-[#286442] transition hover:bg-[#f6f8f5] disabled:opacity-50"
+            >
+              Load more submissions
+            </button>
           </div>
         )}
       </section>

@@ -1,4 +1,9 @@
 import { normalizeOpportunitySubmission, type OpportunitySubmissionDraft } from "@/lib/opportunity-submissions";
+import {
+  buildOpportunitySubmissionQuery,
+  createOpportunitySubmissionPage,
+  type OpportunitySubmissionPageOptions,
+} from "@/lib/opportunity-submission-filters";
 import { isOpportunityId } from "@/lib/opportunity-detail";
 import { ensureFreshSession } from "@/lib/supabase/session-refresh";
 import { isMissingAtomicSaveRpcError } from "@/lib/supabase/atomic-save-compat";
@@ -483,15 +488,13 @@ export async function isPlatformAdmin(session: AuthSession): Promise<boolean> {
 
 export async function listOpportunitySubmissions(
   session: AuthSession,
-  status?: "pending" | "approved" | "rejected",
+  options: OpportunitySubmissionPageOptions = {},
 ) {
-  const statusFilter = status ? "&status=eq." + status : "";
-  return restRequest<OpportunitySubmission[]>(
-    "opportunity_submissions?select=id,submitted_by,title,description,country,region,city,channel,opportunity_type,deadline,source_url,source_name,source_evidence,status,review_note,reviewed_at,published_opportunity_id,created_at" +
-      statusFilter +
-      "&order=created_at.desc&limit=100",
+  const rows = await restRequest<OpportunitySubmission[]>(
+    buildOpportunitySubmissionQuery(options),
     { token: session.access_token, userId: session.user.id },
   );
+  return createOpportunitySubmissionPage(rows);
 }
 
 export async function submitOpportunity(
