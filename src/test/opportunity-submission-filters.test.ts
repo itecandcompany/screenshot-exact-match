@@ -105,9 +105,10 @@ describe("buildOpportunitySubmissionQuery", () => {
     expect(expression).toContain("source_url.ilike.");
     expect(expression).toContain("source_evidence.ilike.");
     expect(expression).toContain("review_note.ilike.");
-    expect(expression).toContain("50\\%");
-    expect(expression).toContain("\\_");
-    expect(expression).toContain("\\*");
+    // PostgREST quoted filter values escape backslashes before the SQL LIKE escapes.
+    expect(expression).toContain("50\\\\%");
+    expect(expression).toContain("\\\\_");
+    expect(expression).toContain("\\\\*");
     expect(expression).toContain("media,");
   });
 
