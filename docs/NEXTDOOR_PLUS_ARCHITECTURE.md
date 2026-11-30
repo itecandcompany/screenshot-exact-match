@@ -78,12 +78,26 @@ RLS is enabled on all seven public tables. The private administrator allowlist a
 
 To avoid recursive RLS policy evaluation, workspace membership/ownership checks use tightly scoped SECURITY DEFINER helper functions in the non-exposed `private` schema. They are executable by authenticated users only. The exposed review RPC functions use SECURITY INVOKER; admin-only RLS policies authorize publication and review writes. The private administrator allowlist has an explicit deny-client policy and no client table grants.
 
+
+
+## Reconstructed baseline migrations — 30 November 2026
+
+The repository now contains the three source files whose versions were already recorded in the existing Supabase migration ledger:
+
+- `20261114230006_nextdoor_plus_core_schema.sql`: restores the six original core tables, foreign keys, unique constraints, checks, defaults and indexes.
+- `20261114231015_nextdoor_plus_rls_access_policies.sql`: restores authenticated-only RLS on all six core tables and the legacy policy names expected by the subsequent hardening migration.
+- `20261114231037_nextdoor_plus_rls_helper_functions.sql`: restores the narrowly scoped `private.is_workspace_member` and `private.is_workspace_owner` SECURITY DEFINER helpers, with an empty search path and authenticated-only execute grants. It replaces the initial owner-only policy expressions with helper-backed workspace membership access.
+
+The reconstruction was based on a read-only inspection of the live project's table/column catalog, constraints, indexes, policies and function definitions, plus the existing fourth hardening migration. The intermediate access policies are deliberately authenticated-only and owner-restrictive until the helper migration expands membership access; the fourth migration then drops those legacy names and installs the current hardened policy set.
+
+These files restore the missing migration source history but are not claimed to be byte-for-byte copies of the unavailable original SQL. They have not been applied to the live Supabase project. A disposable PostgreSQL/Supabase migration replay is still required before clean-project bootstrap is considered validated.
+
 ## Known gaps and next work
 
 - The atomic-save migration `20261125090000_nextdoor_plus_atomic_saves.sql` is committed on the feature branch but has not been applied to the existing Supabase project. Apply it only after review and explicit release approval.
 - No published opportunities currently exist in the table. Member submissions are now supported, but an administrator must verify each original source before publication; do not add fabricated listings. Deadline status is computed at read time in the client and does not automatically rewrite database status; admins must still review source pages and close records when appropriate.
 - The first platform administrator must be provisioned manually after creating and confirming the owner account; see `docs/NEXTDOOR_PLUS_ADMIN_BOOTSTRAP.md`. The Supabase project currently has no auth users, so no admin has been seeded.
-- Restore the first three original core migration SQL files before using this branch to bootstrap a clean Supabase project; their versions are in database history but their source files are not present here.
+- The first three original core migration SQL files have now been reconstructed from the live PostgreSQL catalog and the existing fourth hardening migration. These are schema-faithful restorations, not byte-for-byte copies of the unavailable originals; validate them on a disposable PostgreSQL/Supabase database before treating the clean-bootstrap chain as release-ready.
 - Verify email confirmation and password recovery end-to-end against the Supabase Auth redirect and SMTP settings.
 - Add automated tests for cross-workspace isolation and all write policies; client-side filtering, source validation, refresh coordination and profile-upsert behavior now have unit coverage.
 - Replace the small direct Auth/PostgREST wrapper with `@supabase/supabase-js` once the package and Bun lockfile can be regenerated together.
@@ -93,3 +107,12 @@ To avoid recursive RLS policy evaluation, workspace membership/ownership checks 
 ## Release safety
 
 The Nextdoor Plus pull request remains draft. Its Vercel preview is not production. Do not merge or promote it until authentication, RLS isolation, tests and existing public-site regression checks pass. Existing quote/contact flows remain unchanged.
+
+
+### Latest progress — 30 November 2026
+
+- Reconstructed the three missing original baseline migration source files using read-only live PostgreSQL catalog evidence and the existing fourth RLS hardening migration.
+- Added static migration-chain tests covering all six core tables, constraints/indexes, RLS enablement, authenticated-only policies, helper-function search-path/grants and hand-off of legacy policy names to the hardening migration.
+- Added the baseline test to focused ESLint and TypeScript CI coverage.
+- No live schema change was performed. The remote project already records the three migration versions as applied; the repository source files now restore clean-bootstrap history. Disposable-database replay remains a required validation step.
+- PR #1 remains draft and unmerged. No production deployment, billing change or public-site modification was performed.
