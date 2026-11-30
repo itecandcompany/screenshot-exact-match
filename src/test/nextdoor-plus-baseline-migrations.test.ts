@@ -61,7 +61,8 @@ describe("reconstructed Nextdoor Plus baseline migrations", () => {
   it("uses tightly scoped membership helpers with an empty search path", () => {
     expect(helpers.match(/create or replace function private\.is_workspace_member/gi)).toHaveLength(1);
     expect(helpers.match(/create or replace function private\.is_workspace_owner/gi)).toHaveLength(1);
-    expect(helpers.match(/security definer/gi)).toHaveLength(2);
+    const helperSql = helpers.replace(/--.*$/gm, "");
+    expect(helperSql.match(/security definer/gi)).toHaveLength(2);
     expect(helpers).toMatch(/set search_path = ''/i);
     expect(helpers).toMatch(/revoke all on schema private from public, anon/i);
     expect(helpers).toMatch(/grant usage on schema private to authenticated/i);
