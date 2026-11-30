@@ -127,5 +127,8 @@ The Nextdoor Plus pull request remains draft. Its Vercel preview is not producti
 - Reconstructed the three missing original baseline migration source files using read-only live PostgreSQL catalog evidence and the existing fourth RLS hardening migration.
 - Added static migration-chain tests covering all six core tables, constraints/indexes, RLS enablement, authenticated-only policies, helper-function search-path/grants and hand-off of legacy policy names to the hardening migration.
 - Added the baseline test to focused ESLint and TypeScript CI coverage.
+- Added `scripts/verify-nextdoor-plus-migrations.sh` and an ephemeral PostgreSQL 17 service to the push CI workflow. It creates a minimal Auth contract, replays all migration files in order, and asserts RLS coverage, browser grants and SECURITY INVOKER/DEFINER boundaries without connecting to Supabase.
+- Removed a duplicated trailing SQL fragment from the existing opportunity-intake migration discovered during full-file review; this fragment would have broken a clean migration replay.
 - No live schema change was performed. The remote project already records the three migration versions as applied; the repository source files now restore clean-bootstrap history. Disposable-database replay remains a required validation step.
+- Vercel preview status for latest commit `208d29d` is successful. The workflow-run lookup did not expose a PR-triggered run for this push, so a fresh GitHub Actions result is not claimed.
 - PR #1 remains draft and unmerged. No production deployment, billing change or public-site modification was performed.
