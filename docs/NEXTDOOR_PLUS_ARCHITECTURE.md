@@ -65,6 +65,19 @@ A read-only inspection of the existing Supabase project on 27 November 2026 foun
 
 This migration is committed but has **not** been applied to the existing Supabase project. Apply it only after migration review and explicit release approval; do not treat the preview build as a database deployment.
 
+## Disposable PostgreSQL migration replay
+
+The Nextdoor Plus CI workflow starts an ephemeral PostgreSQL 17 service, creates only the minimal `auth.users`/`auth.uid()` contract and Supabase API roles needed for migration execution, then replays every SQL file in `supabase/migrations` in filename order. The reusable runner is `scripts/verify-nextdoor-plus-migrations.sh`.
+
+After replay it asserts:
+
+- RLS is enabled on all seven public Plus tables and the private administrator allowlist.
+- Anonymous users cannot read customer profiles, access the private schema, or execute the atomic-save RPC.
+- Authenticated users receive the RLS-gated opportunity insert and atomic-save RPC grants, but no direct access to the private administrator allowlist.
+- Exposed review and atomic-save RPCs remain SECURITY INVOKER; private membership helpers remain SECURITY DEFINER and executable by authenticated RLS policies only.
+
+This is a disposable PostgreSQL migration/safety replay, not a live Supabase deployment or a substitute for end-to-end Auth/PostgREST testing. It has no connection to the production project and creates no Supabase branch or additional Supabase compute charge.
+
 ## Row-level security
 
 RLS is enabled on all seven public tables. The private administrator allowlist also has an explicit deny-client policy and no client table grants. Policies now ensure:
