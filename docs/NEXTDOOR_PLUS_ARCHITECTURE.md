@@ -31,7 +31,7 @@ The existing Supabase project is `nextdoor-ads` (`tptxzsynpiiewxmketob`). It con
 - `opportunity_activity`: status changes, notes and follow-up events.
 - `opportunity_submissions`: private member suggestions awaiting source review.
 
-The original schema and access policies pre-date this feature branch. The fourth original migration is present as `supabase/migrations/20261114231147_nextdoor_plus_rls_policy_hardening.sql`; the first three original migration SQL files are still missing from this branch even though Supabase records them as applied. The new intake, invoker-hardening and index migrations are now named to match the versions recorded in Supabase.
+The first three baseline migration sources were reconstructed on 30 November 2026 from read-only live PostgreSQL catalog evidence and the existing fourth hardening migration. Their versions already appear in the existing Supabase migration ledger. These are schema-faithful reconstructions, not byte-for-byte copies of unavailable originals; the complete chain is now replayed in disposable PostgreSQL 17 CI. The new intake, invoker-hardening and index migrations are named to match the versions recorded in Supabase.
 
 ## Current implementation
 
@@ -132,3 +132,14 @@ The Nextdoor Plus pull request remains draft. Its Vercel preview is not producti
 - No live schema change was performed. The remote project already records the three migration versions as applied; the repository source files now restore clean-bootstrap history. Disposable-database replay remains a required validation step.
 - Vercel preview status for latest commit `208d29d` is successful. The workflow-run lookup did not expose a PR-triggered run for this push, so a fresh GitHub Actions result is not claimed.
 - PR #1 remains draft and unmerged. No production deployment, billing change or public-site modification was performed.
+
+
+### Latest progress — 1 December 2026
+
+- Rechecked the connected Supabase project: it is ACTIVE_HEALTHY on PostgreSQL 17.11, its API URL matches the existing Vercel `VITE_SUPABASE_URL`, and an enabled publishable client key is present in Vercel for preview, production and development. The Plus browser code continues to use only the URL and publishable key; no service-role credential was requested or added.
+- Confirmed that the existing Vercel project already has both public Supabase variables on all deployment targets, so no environment-variable mutation was necessary.
+- Inspected GitHub Actions run 46369843185 for commit `56cb7f4`. The PostgreSQL 17 replay failed at the opportunity-intake migration because the `source_url` regular-expression check had an unterminated SQL string literal. The failure occurred before lint, unit tests, production build, public-bundle scan and focused typecheck; those steps were skipped.
+- Fixed the missing quote in the migration, added a focused regression test, and wired that test into the Nextdoor Plus lint and TypeScript CI scopes. The push CI workflow will replay the full migration chain again on this commit.
+- The live Supabase database remains unchanged: seven migrations are recorded and all application data tables remain empty. No live DDL, seed data, user creation or administrator bootstrap was performed.
+- The feature branch remains 106 commits ahead and 45 behind `main`. Reconciliation is still deferred because the shared-site changes and package/lockfile need a deliberate, tested integration rather than a force update.
+- No merge, production deployment, billing change or modification of the existing public NEXTDOOR ADS website was performed.

@@ -29,6 +29,7 @@
     "src/lib/supabase/atomic-save-compat.ts",
     "src/test/atomic-save-compat.test.ts",
     "src/test/nextdoor-plus-privileges-migration.test.ts",
-    "src/test/nextdoor-plus-baseline-migrations.test.ts"
+    "src/test/nextdoor-plus-baseline-migrations.test.ts",
+    "src/test/opportunity-intake-migration.test.ts"
   ]
 }

@@ -40,7 +40,7 @@ create table if not exists public.opportunity_submissions (
   opportunity_type text check (opportunity_type is null or char_length(opportunity_type) <= 120),
   eligibility text check (eligibility is null or char_length(eligibility) <= 1000),
   deadline timestamptz,
-  source_url text not null check (char_length(source_url) <= 2048 and source_url ~* '^https?://[^[:space:]/?#@]+([/?#][^[:space:]@]*)?),
+  source_url text not null check (char_length(source_url) <= 2048 and source_url ~* '^https?://[^[:space:]/?#@]+([/?#][^[:space:]@]*)?'),
   source_name text check (source_name is null or char_length(source_name) <= 160),
   source_evidence text not null check (char_length(btrim(source_evidence)) between 20 and 4000),
   status text not null default 'pending' check (status in ('pending', 'approved', 'rejected')),
