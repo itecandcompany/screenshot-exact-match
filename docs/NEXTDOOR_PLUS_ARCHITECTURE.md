@@ -143,3 +143,24 @@ The Nextdoor Plus pull request remains draft. Its Vercel preview is not producti
 - The live Supabase database remains unchanged: seven migrations are recorded and all application data tables remain empty. No live DDL, seed data, user creation or administrator bootstrap was performed.
 - The feature branch remains 106 commits ahead and 45 behind `main`. Reconciliation is still deferred because the shared-site changes and package/lockfile need a deliberate, tested integration rather than a force update.
 - No merge, production deployment, billing change or modification of the existing public NEXTDOOR ADS website was performed.
+
+
+## Disposable two-user RLS behavior tests
+
+The PostgreSQL 17 migration replay now runs a second, behavior-level SQL test after checking schema metadata and grants: `scripts/verify-nextdoor-plus-rls-isolation.sql`. It creates two synthetic Auth users, two separate workspaces, a published opportunity, an unpublished draft, private submissions, and a test-only platform administrator inside a single transaction. The test switches the request subject with the same `request.jwt.claim.sub` setting used by the disposable `auth.uid()` contract, then verifies:
+
+- Each member can see only their own workspace, shortlist, activity, and non-admin submission history.
+- Platform-admin status does not grant access to another customer's workspace data.
+- The public opportunity feed excludes drafts.
+- A member can save a published opportunity, while repeated saves create exactly one shortlist row and one matching `saved` activity event.
+- Cross-workspace saves, draft saves, forged activity writes, and non-admin submission review are rejected by database policies/RPC checks.
+- A platform administrator can see the review queue and approve a valid source-backed submission through the exposed SECURITY INVOKER review RPC, with the submission and published opportunity kept consistent.
+
+All fixtures are rolled back. The test uses only the ephemeral PostgreSQL 17 CI service and synthetic identities; it does not create users, seed records, or execute SQL against the connected Supabase project. It complements, but does not replace, live Supabase Auth/PostgREST testing after real accounts are created.
+
+### Latest progress — 2 December 2026
+
+- Reconfirmed the feature branch head and PR #1 before editing: `feature/nextdoor-plus` was at `6ea1f68`; PR #1 remained open, draft and not mergeable. The branch is 108 commits ahead and 45 behind `main`.
+- Re-read this architecture document, the current migration chain and the PostgreSQL 17 replay workflow. The live Supabase project still records seven migrations; the security advisor returns no findings. All application data tables and Auth users remain empty. The atomic-save and least-privilege migrations are not applied to the live project.
+- Added a two-user, two-workspace behavior test to the disposable PostgreSQL replay. It exercises member isolation, admin/customer boundary separation, published-only feed visibility, atomic save idempotency, rejection of cross-workspace writes, private submission visibility, non-admin review denial and administrator approval through the SECURITY INVOKER RPC. Fixtures are transaction-scoped and rolled back.
+- The test is intentionally isolated from the live Supabase project; no Auth user or production data was created.

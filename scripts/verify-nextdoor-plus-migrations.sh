@@ -52,7 +52,7 @@ if (( ${#migrations[@]} == 0 )); then
 fi
 
 for migration in "${migrations[@]}"; do
-  printf 'Applying %s to disposable PostgreSQL...\n' "$migration"
+  printf 'Applying %s to disposable PostgreSQL...\\n' "$migration"
   "${psql_cmd[@]}" --file "$migration"
 done
 
@@ -152,4 +152,7 @@ end;
 $checks$;
 SQL
 
-echo "Nextdoor Plus migrations replayed; RLS, grant and RPC security checks passed."
+echo "Running two-user Nextdoor Plus RLS behavior checks..."
+"${psql_cmd[@]}" --file scripts/verify-nextdoor-plus-rls-isolation.sql
+
+echo "Nextdoor Plus migration replay and two-user RLS security checks passed."
