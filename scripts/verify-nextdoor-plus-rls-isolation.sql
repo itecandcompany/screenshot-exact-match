@@ -102,7 +102,6 @@ declare
   v_user_b constant uuid := '22222222-2222-4222-8222-222222222222';
   v_result jsonb;
   v_blocked boolean;
-  v_rows bigint;
 begin
   if current_user <> 'authenticated' then
     raise exception 'RLS behavior assertions must run as the authenticated role.';
