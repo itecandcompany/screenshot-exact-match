@@ -67,7 +67,7 @@ if (( ${#migrations[@]} == 0 )); then
 fi
 
 for migration in "${migrations[@]}"; do
-  printf 'Applying %s to disposable PostgreSQL...\\n' "$migration"
+  printf 'Applying %s to disposable PostgreSQL...\n' "$migration"
   "${psql_cmd[@]}" --file "$migration"
 done
 
