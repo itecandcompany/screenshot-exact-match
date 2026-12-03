@@ -7,6 +7,21 @@ set -euo pipefail
 : "${PGDATABASE:=nextdoor_plus_test}"
 : "${PGPASSWORD:?Set PGPASSWORD for the disposable PostgreSQL instance}"
 
+# Fail closed: this replay creates roles, schemas and test fixtures. It must
+# never be redirected to a hosted Supabase database or a non-test database.
+case "$PGHOST" in
+  localhost|127.*|::1) ;;
+  *)
+    echo "Refusing migration replay: PGHOST must be loopback (localhost/127.x/::1)." >&2
+    exit 1
+    ;;
+esac
+
+if [[ "$PGDATABASE" != "nextdoor_plus_test" ]]; then
+  echo "Refusing migration replay: PGDATABASE must be nextdoor_plus_test." >&2
+  exit 1
+fi
+
 psql_cmd=(
   psql
   --no-psqlrc
@@ -52,7 +67,7 @@ if (( ${#migrations[@]} == 0 )); then
 fi
 
 for migration in "${migrations[@]}"; do
-  printf 'Applying %s to disposable PostgreSQL...\n' "$migration"
+  printf 'Applying %s to disposable PostgreSQL...\\n' "$migration"
   "${psql_cmd[@]}" --file "$migration"
 done
 
