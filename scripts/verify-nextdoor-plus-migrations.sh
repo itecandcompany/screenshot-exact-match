@@ -7,18 +7,33 @@ set -euo pipefail
 : "${PGDATABASE:=nextdoor_plus_test}"
 : "${PGPASSWORD:?Set PGPASSWORD for the disposable PostgreSQL instance}"
 
-# Fail closed: this replay creates roles, schemas and test fixtures. It must
-# never be redirected to a hosted Supabase database or a non-test database.
+# This replay creates roles, schemas and fixtures. Accept only a single,
+# explicit loopback host; libpq also accepts comma-separated host lists, so
+# broad 127.* matching could otherwise permit a remote fallback host.
 case "$PGHOST" in
-  localhost|127.*|::1) ;;
+  localhost|127.0.0.1|::1) ;;
   *)
-    echo "Refusing migration replay: PGHOST must be loopback (localhost/127.x/::1)." >&2
+    echo "Refusing migration replay: PGHOST must be localhost, 127.0.0.1 or ::1." >&2
     exit 1
     ;;
 esac
 
+# PGHOSTADDR overrides hostname resolution in libpq. Validate it independently
+# before removing it, and discard service-file overrides so connection routing
+# cannot be silently redirected away from the disposable local database.
+if [[ -n "${PGHOSTADDR:-}" && "$PGHOSTADDR" != "127.0.0.1" && "$PGHOSTADDR" != "::1" ]]; then
+  echo "Refusing migration replay: PGHOSTADDR must be 127.0.0.1 or ::1." >&2
+  exit 1
+fi
+unset PGHOSTADDR PGSERVICE PGSERVICEFILE
+
 if [[ "$PGDATABASE" != "nextdoor_plus_test" ]]; then
   echo "Refusing migration replay: PGDATABASE must be nextdoor_plus_test." >&2
+  exit 1
+fi
+
+if [[ ! "$PGPORT" =~ ^[0-9]+$ ]] || (( PGPORT < 1 || PGPORT > 65535 )); then
+  echo "Refusing migration replay: PGPORT must be an integer from 1 to 65535." >&2
   exit 1
 fi
 
@@ -67,7 +82,7 @@ if (( ${#migrations[@]} == 0 )); then
 fi
 
 for migration in "${migrations[@]}"; do
-  printf 'Applying %s to disposable PostgreSQL...\n' "$migration"
+  printf 'Applying %s to disposable PostgreSQL...\\n' "$migration"
   "${psql_cmd[@]}" --file "$migration"
 done
 
