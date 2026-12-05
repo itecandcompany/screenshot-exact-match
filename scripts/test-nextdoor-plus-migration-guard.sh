@@ -1,0 +1,57 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+tmp_dir="$(mktemp -d)"
+trap 'rm -rf "$tmp_dir"' EXIT
+mock_bin="$tmp_dir/bin"
+mkdir -p "$mock_bin"
+touch "$tmp_dir/psql-called"
+rm "$tmp_dir/psql-called"
+
+cat > "$mock_bin/psql" <<'MOCK'
+#!/usr/bin/env bash
+touch "$PSQL_MARKER"
+exit 0
+MOCK
+chmod +x "$mock_bin/psql"
+
+expect_rejected() {
+  local label="$1"
+  shift
+  rm -f "$tmp_dir/psql-called"
+  if env -i \
+    PATH="$mock_bin:/usr/bin:/bin" \
+    PSQL_MARKER="$tmp_dir/psql-called" \
+    PGPASSWORD=test \
+    "$@" \
+    bash "$repo_root/scripts/verify-nextdoor-plus-migrations.sh" \
+    >"$tmp_dir/stdout" 2>"$tmp_dir/stderr"; then
+    echo "Expected unsafe configuration to be rejected: $label" >&2
+    exit 1
+  fi
+  if [[ -e "$tmp_dir/psql-called" ]]; then
+    echo "Unsafe configuration reached psql: $label" >&2
+    exit 1
+  fi
+  printf 'Rejected before database connection: %s\\n' "$label"
+}
+
+expect_rejected "comma-separated PGHOST fallback" PGHOST='127.0.0.1,db.example.com'
+expect_rejected "non-loopback PGHOST" PGHOST='127.0.0.2'
+expect_rejected "remote PGHOSTADDR" PGHOST=127.0.0.1 PGHOSTADDR=203.0.113.10
+expect_rejected "wrong database name" PGHOST=127.0.0.1 PGDATABASE=postgres
+expect_rejected "invalid port" PGHOST=127.0.0.1 PGPORT=70000
+
+rm -f "$tmp_dir/psql-called"
+if env -i PATH="$mock_bin:/usr/bin:/bin" PSQL_MARKER="$tmp_dir/psql-called" PGHOST=127.0.0.1 PGDATABASE=nextdoor_plus_test bash "$repo_root/scripts/verify-nextdoor-plus-migrations.sh" >"$tmp_dir/stdout" 2>"$tmp_dir/stderr"; then
+  echo "Expected missing PGPASSWORD to be rejected." >&2
+  exit 1
+fi
+if [[ -e "$tmp_dir/psql-called" ]]; then
+  echo "Missing-password configuration reached psql." >&2
+  exit 1
+fi
+printf 'Rejected before database connection: missing PGPASSWORD\\n'
+
+echo "Nextdoor Plus migration target guard tests passed."
