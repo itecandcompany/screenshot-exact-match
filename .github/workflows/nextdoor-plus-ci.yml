@@ -40,6 +40,9 @@ jobs:
       - name: Install dependencies
         run: bun install --frozen-lockfile
 
+      - name: Test migration replay target guard rejects unsafe destinations
+        run: bash scripts/test-nextdoor-plus-migration-guard.sh
+
       - name: Replay all Supabase migrations against disposable PostgreSQL 17
         env:
           PGPASSWORD: postgres
