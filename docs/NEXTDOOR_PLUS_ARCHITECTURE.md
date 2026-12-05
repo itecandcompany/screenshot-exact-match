@@ -169,3 +169,11 @@ All fixtures are rolled back. The test uses only the ephemeral PostgreSQL 17 CI 
 ### Migration replay correction — 2 December 2026
 
 The first behavior-level replay exposed a migration-source gap: workspace and submission isolation passed, but the customer opportunity-feed assertion found no visible published rows. A read-only inspection of the live Supabase `pg_policies` catalog confirmed that the live project has an authenticated `opportunities_select_published` policy with the intended predicate (`status = 'open' AND published_at IS NOT NULL`), while the reconstructed tracked migration chain dropped the earlier policy without recreating it. Added `20261202090000_nextdoor_plus_published_opportunity_policy.sql` to restore that exact policy in clean bootstrap/replay. This migration is committed for review only and has not been applied to the live project. The behavior test will continue to verify that drafts remain hidden and published/open opportunities are visible to authenticated members.
+
+
+### Migration runner guard regression tests — 5 December 2026
+
+- Added `scripts/test-nextdoor-plus-migration-guard.sh`, which runs the replay runner with a mocked `psql` executable and proves unsafe destinations are rejected before any database client invocation.
+- Cases cover comma-separated host fallback, non-loopback hostname, remote `PGHOSTADDR`, an unexpected database name, an out-of-range port and missing password.
+- Wired this guard suite ahead of the real PostgreSQL 17 replay in `.github/workflows/nextdoor-plus-ci.yml`. The existing positive migration replay remains the check that the approved local test target still works.
+- The tests do not connect to any database and do not change the live Supabase project.
