@@ -34,7 +34,7 @@ expect_rejected() {
     echo "Unsafe configuration reached psql: $label" >&2
     exit 1
   fi
-  printf 'Rejected before database connection: %s\\n' "$label"
+  printf 'Rejected before database connection: %s\n' "$label"
 }
 
 expect_rejected "comma-separated PGHOST fallback" PGHOST='127.0.0.1,db.example.com'
@@ -52,6 +52,6 @@ if [[ -e "$tmp_dir/psql-called" ]]; then
   echo "Missing-password configuration reached psql." >&2
   exit 1
 fi
-printf 'Rejected before database connection: missing PGPASSWORD\\n'
+printf 'Rejected before database connection: missing PGPASSWORD\n'
 
 echo "Nextdoor Plus migration target guard tests passed."
