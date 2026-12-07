@@ -177,3 +177,9 @@ The first behavior-level replay exposed a migration-source gap: workspace and su
 - Cases cover comma-separated host fallback, non-loopback hostname, remote `PGHOSTADDR`, an unexpected database name, an out-of-range port and missing password.
 - Wired this guard suite ahead of the real PostgreSQL 17 replay in `.github/workflows/nextdoor-plus-ci.yml`. The existing positive migration replay remains the check that the approved local test target still works.
 - The tests do not connect to any database and do not change the live Supabase project.
+
+### Latest progress — 7 December 2026
+
+- Bounded PostgreSQL connection establishment in the disposable migration replay runner with an explicit five-second `psql --connect-timeout` setting. This prevents CI or a local verification run from hanging indefinitely when its approved loopback database is unavailable.
+- Extended the migration-target guard regression script with a positive-path check: an approved `localhost` / `nextdoor_plus_test` configuration must invoke the mocked client and pass the five-second timeout argument. Existing negative-path cases still prove unsafe targets are rejected before client invocation.
+- This is test-runner hardening only. It does not change application runtime, Supabase credentials, database schema or the connected Supabase project.
