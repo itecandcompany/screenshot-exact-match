@@ -12,6 +12,7 @@ rm "$tmp_dir/psql-called"
 cat > "$mock_bin/psql" <<'MOCK'
 #!/usr/bin/env bash
 touch "$PSQL_MARKER"
+printf '%s\n' "$@" > "$PSQL_ARGS_MARKER"
 exit 0
 MOCK
 chmod +x "$mock_bin/psql"
@@ -53,5 +54,31 @@ if [[ -e "$tmp_dir/psql-called" ]]; then
   exit 1
 fi
 printf 'Rejected before database connection: missing PGPASSWORD\n'
+
+# A valid loopback target must reach the mocked client, and the runner must
+# bound connection establishment even when the local database is unavailable.
+rm -f "$tmp_dir/psql-called"
+if ! env -i \
+  PATH="$mock_bin:/usr/bin:/bin" \
+  PSQL_MARKER="$tmp_dir/psql-called" \
+  PSQL_ARGS_MARKER="$tmp_dir/psql-args" \
+  PGHOST=localhost \
+  PGDATABASE=nextdoor_plus_test \
+  PGPASSWORD=test \
+  bash "$repo_root/scripts/verify-nextdoor-plus-migrations.sh" \
+  >"$tmp_dir/valid-stdout" 2>"$tmp_dir/valid-stderr"; then
+  echo "Expected a valid loopback target to reach the mocked database client." >&2
+  cat "$tmp_dir/valid-stderr" >&2
+  exit 1
+fi
+if [[ ! -e "$tmp_dir/psql-called" ]]; then
+  echo "Valid loopback configuration did not invoke the database client." >&2
+  exit 1
+fi
+if ! grep -Fxq -- "--connect-timeout=5" "$tmp_dir/psql-args"; then
+  echo "Migration runner did not enforce the five-second connection timeout." >&2
+  exit 1
+fi
+printf 'Accepted loopback target with bounded connection timeout\n'
 
 echo "Nextdoor Plus migration target guard tests passed."
