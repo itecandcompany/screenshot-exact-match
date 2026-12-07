@@ -40,6 +40,7 @@ fi
 psql_cmd=(
   psql
   --no-psqlrc
+  --connect-timeout=5
   --set ON_ERROR_STOP=1
   --host "$PGHOST"
   --port "$PGPORT"
