@@ -13,6 +13,7 @@ cat > "$mock_bin/psql" <<'MOCK'
 #!/usr/bin/env bash
 touch "$PSQL_MARKER"
 printf '%s\n' "$@" > "$PSQL_ARGS_MARKER"
+printf '%s\n' "${PGCONNECT_TIMEOUT-unset}" > "$PSQL_TIMEOUT_MARKER"
 exit 0
 MOCK
 chmod +x "$mock_bin/psql"
@@ -56,12 +57,13 @@ fi
 printf 'Rejected before database connection: missing PGPASSWORD\n'
 
 # A valid loopback target must reach the mocked client, and the runner must
-# bound connection establishment even when the local database is unavailable.
+# bound connection establishment using libpq's PGCONNECT_TIMEOUT setting.
 rm -f "$tmp_dir/psql-called"
 if ! env -i \
   PATH="$mock_bin:/usr/bin:/bin" \
   PSQL_MARKER="$tmp_dir/psql-called" \
   PSQL_ARGS_MARKER="$tmp_dir/psql-args" \
+  PSQL_TIMEOUT_MARKER="$tmp_dir/psql-timeout" \
   PGHOST=localhost \
   PGDATABASE=nextdoor_plus_test \
   PGPASSWORD=test \
@@ -75,10 +77,14 @@ if [[ ! -e "$tmp_dir/psql-called" ]]; then
   echo "Valid loopback configuration did not invoke the database client." >&2
   exit 1
 fi
-if ! grep -Fxq -- "--connect-timeout=5" "$tmp_dir/psql-args"; then
-  echo "Migration runner did not enforce the five-second connection timeout." >&2
+if [[ "$(cat "$tmp_dir/psql-timeout")" != "5" ]]; then
+  echo "Migration runner did not enforce PGCONNECT_TIMEOUT=5." >&2
   exit 1
 fi
-printf 'Accepted loopback target with bounded connection timeout\n'
+if grep -Fq -- "--connect-timeout" "$tmp_dir/psql-args"; then
+  echo "Migration runner passed an unsupported psql --connect-timeout option." >&2
+  exit 1
+fi
+printf 'Accepted loopback target with bounded libpq connection timeout\n'
 
 echo "Nextdoor Plus migration target guard tests passed."
