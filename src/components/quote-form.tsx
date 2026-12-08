@@ -66,6 +66,7 @@ export function QuoteForm({
   const [auditBrandUrl, setAuditBrandUrl] = useState("");
   const [emailError, setEmailError] = useState("");
   const [emailSent, setEmailSent] = useState(false);
+  const [confirmationSent, setConfirmationSent] = useState(false);
   const {
     register,
     handleSubmit,
@@ -96,6 +97,7 @@ export function QuoteForm({
   async function submitEnquiry(data: QuoteInput) {
     setEmailError("");
     setEmailSent(false);
+    setConfirmationSent(false);
     try {
       const response = await fetch("/api/quote", {
         method: "POST",
@@ -106,6 +108,7 @@ export function QuoteForm({
       if (!response.ok || !result.success) {
         throw new Error(typeof result.error === "string" ? result.error : "We could not send your enquiry. Please try again.");
       }
+      setConfirmationSent(result.confirmationSent === true);
       setEmailSent(true);
     } catch (error) {
       setEmailError(error instanceof Error ? error.message : "We could not send your enquiry. Please try again.");
@@ -125,7 +128,7 @@ export function QuoteForm({
           </div>
           <p className="text-xs text-muted-foreground mt-2">
             {auditBrandUrl} — the audit summary, scorecard, opportunities and creative concepts
-            will be included with your project enquiry.
+            will be included with the project enquiry.
           </p>
           <details className="mt-3">
             <summary className="cursor-pointer text-xs font-semibold">Preview attached audit report</summary>
@@ -209,7 +212,11 @@ export function QuoteForm({
         {emailSent && (
           <div role="status" className="mt-4 rounded-sm border border-primary/30 bg-secondary p-4">
             <p className="text-sm font-semibold">Your enquiry has been sent successfully.</p>
-            <p className="text-xs text-muted-foreground mt-2">Thank you for contacting NEXTDOOR ADS. We’ll follow up using your preferred contact method.</p>
+            <p className="text-xs text-muted-foreground mt-2">
+              {confirmationSent
+                ? "A confirmation email has also been sent to your inbox."
+                : "Your enquiry reached our team. If you do not receive a confirmation email, we will still follow up using your preferred contact method."}
+            </p>
           </div>
         )}
       </div>
