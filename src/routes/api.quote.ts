@@ -22,6 +22,18 @@ function escapeHtml(value: string) {
     .replace(/'/g, "&#39;");
 }
 
+async function sendResendEmail(apiKey: string, email: Record<string, unknown>) {
+  return fetch("https://api.resend.com/emails", {
+    method: "POST",
+    signal: AbortSignal.timeout(12000),
+    headers: {
+      Authorization: `Bearer ${apiKey}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify(email),
+  });
+}
+
 export const Route = createFileRoute("/api/quote")({
   server: {
     handlers: {
@@ -49,6 +61,11 @@ export const Route = createFileRoute("/api/quote")({
         const parsed = quoteSchema.safeParse(payload);
         if (!parsed.success) {
           return json({ error: "Some enquiry details are missing or invalid. Please review the form." }, 400);
+        }
+
+        // Honeypot: silently accept automated submissions without sending email.
+        if (parsed.data.website) {
+          return json({ success: true, confirmationSent: false });
         }
 
         const auditReport = typeof payload.auditReport === "string"
@@ -95,21 +112,13 @@ export const Route = createFileRoute("/api/quote")({
         ].map(([label, value]) => `<dt><strong>${escapeHtml(label)}</strong></dt><dd>${escapeHtml(value)}</dd>`).join("")}</dl><h3>Project details</h3><p>${escapeHtml(data.description).replace(/\n/g, "<br>")}</p>${auditReport ? `<h3>AI brand audit</h3><pre style="white-space:pre-wrap;font-family:inherit">${escapeHtml(auditReport)}</pre>` : ""}`;
 
         try {
-          const response = await fetch("https://api.resend.com/emails", {
-            method: "POST",
-            signal: AbortSignal.timeout(12000),
-            headers: {
-              Authorization: `Bearer ${apiKey}`,
-              "Content-Type": "application/json",
-            },
-            body: JSON.stringify({
-              from: sender,
-              to: [recipient],
-              reply_to: data.email,
-              subject,
-              text: textBody,
-              html: htmlBody,
-            }),
+          const response = await sendResendEmail(apiKey, {
+            from: sender,
+            to: [recipient],
+            reply_to: data.email,
+            subject,
+            text: textBody,
+            html: htmlBody,
           });
 
           if (!response.ok) {
@@ -118,7 +127,40 @@ export const Route = createFileRoute("/api/quote")({
             return json({ error: "We could not send your enquiry just now. Please try again or contact us directly." }, 502);
           }
 
-          return json({ success: true });
+          // The studio notification is the primary delivery. A customer confirmation is
+          // best-effort so a temporary confirmation-email failure never loses a valid lead.
+          let confirmationSent = false;
+          try {
+            const confirmation = await sendResendEmail(apiKey, {
+              from: sender,
+              to: [data.email],
+              subject: "We received your project enquiry — NEXTDOOR ADS",
+              text: [
+                `Hello ${data.name},`,
+                "",
+                "Thank you for contacting NEXTDOOR ADS. Your project enquiry has reached our team.",
+                "",
+                `Business: ${data.business}`,
+                `Service: ${serviceName}`,
+                "",
+                "We will review the details and follow up using your preferred contact method.",
+                "",
+                "Your Brand. Our Creativity. More Impact.",
+                "NEXTDOOR ADS",
+              ].join("\n"),
+              html: `<div style="font-family:Arial,sans-serif;line-height:1.6;color:#173b2b;max-width:600px;margin:auto"><h2>We’ve received your enquiry.</h2><p>Hello ${escapeHtml(data.name)},</p><p>Thank you for contacting <strong>NEXTDOOR ADS</strong>. Your project enquiry has reached our team.</p><div style="background:#f2f7f1;padding:16px;border-radius:8px"><p><strong>Business:</strong> ${escapeHtml(data.business)}</p><p><strong>Service:</strong> ${escapeHtml(serviceName)}</p></div><p>We’ll review the details and follow up using your preferred contact method.</p><p><strong>Your Brand. Our Creativity. More Impact.</strong><br>NEXTDOOR ADS</p></div>`,
+            });
+            if (!confirmation.ok) {
+              const detail = await confirmation.text().catch(() => "");
+              console.error("Customer confirmation email failed", confirmation.status, detail.slice(0, 500));
+            } else {
+              confirmationSent = true;
+            }
+          } catch (error) {
+            console.error("Customer confirmation request failed", error instanceof Error ? error.message : "unknown");
+          }
+
+          return json({ success: true, confirmationSent });
         } catch (error) {
           console.error("Quote email request failed", error instanceof Error ? error.message : "unknown");
           return json({ error: "The email service did not respond. Please try again shortly." }, 502);
