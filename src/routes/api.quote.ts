@@ -76,8 +76,8 @@ export const Route = createFileRoute("/api/quote")({
         recent.push(now);
         requests.set(clientIp, recent);
 
-        const supabaseUrl = process.env["VITE_SUPABASE_URL"];
-        const supabaseKey = process.env["VITE_SUPABASE_PUBLISHABLE_KEY"];
+        const supabaseUrl = import.meta.env["VITE_SUPABASE_URL"] || process.env["SUPABASE_URL"];
+        const supabaseKey = import.meta.env["VITE_SUPABASE_PUBLISHABLE_KEY"] || process.env["SUPABASE_PUBLISHABLE_KEY"];
         if (!supabaseUrl || !supabaseKey) {
           console.error("Client enquiry storage is not configured");
           return json({ error: "Our enquiry system is temporarily unavailable. Please contact us directly." }, 503);
