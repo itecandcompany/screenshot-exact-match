@@ -85,17 +85,18 @@ Commits:
 - `9a3719aeafbffbdd784e4e96f030324c41e86b2c` — Align server Supabase configuration with app integration.
 - `82214d7e58d706c4fe2fcfbd4c6a7abef01218ae` — Add protected studio enquiry management dashboard.
 - `167d98784e338ca37ed571686b64ad2c1b2d53a1` — Document protected studio admin dashboard.
-- The current log update is committed separately after this revision.
+- `bc795049fbb9909c9a304807562593e1997bcfd9` — Log protected studio admin and RLS implementation.
 
 ## Deployment verification
 
 - Vercel project: `nextdoor-ads`.
 - Production alias: https://nextdoor-ads.vercel.app
-- Last verified code deployment before the documentation-only commits: READY.
-- Deployment ID: `dpl_725Afq4EMtMnNKFGgWibUm2bxmq8`.
-- Deployed commit: `a2e99f9697ae8fedad90bb19f4e94314ed618117`.
-- Vercel reports the production alias with no alias error.
-- The Supabase migration is applied and the insert-only RLS policy has been tested.
+- Latest verified application-code deployment: READY.
+- Deployment ID: `dpl_2PtKUBR7fvDt911f4YAzwCXsefDX`.
+- Deployed commit: `82214d7e58d706c4fe2fcfbd4c6a7abef01218ae` — protected admin lead inbox.
+- The production alias was attached to the READY deployment with no alias error.
+- The subsequent documentation-only commits are being deployed separately.
+- The Supabase migrations are applied; anonymous insert-only access was tested in a rolled-back transaction and the security advisor returned no findings.
 - A controlled production form submission and actual Resend inbox delivery have not yet been performed in this session.
 
 ## Existing infrastructure observed
