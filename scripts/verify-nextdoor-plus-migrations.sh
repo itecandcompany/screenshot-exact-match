@@ -37,10 +37,13 @@ if [[ ! "$PGPORT" =~ ^[0-9]+$ ]] || (( PGPORT < 1 || PGPORT > 65535 )); then
   exit 1
 fi
 
+# libpq reads PGCONNECT_TIMEOUT; psql itself does not provide a
+# --connect-timeout command-line option.
+export PGCONNECT_TIMEOUT=5
+
 psql_cmd=(
   psql
   --no-psqlrc
-  --connect-timeout=5
   --set ON_ERROR_STOP=1
   --host "$PGHOST"
   --port "$PGPORT"
