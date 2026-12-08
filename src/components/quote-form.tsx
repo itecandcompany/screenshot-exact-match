@@ -67,6 +67,7 @@ export function QuoteForm({
   const [emailError, setEmailError] = useState("");
   const [emailSent, setEmailSent] = useState(false);
   const [confirmationSent, setConfirmationSent] = useState(false);
+  const [studioNotified, setStudioNotified] = useState(false);
   const {
     register,
     handleSubmit,
@@ -98,6 +99,7 @@ export function QuoteForm({
     setEmailError("");
     setEmailSent(false);
     setConfirmationSent(false);
+    setStudioNotified(false);
     try {
       const response = await fetch("/api/quote", {
         method: "POST",
@@ -109,6 +111,7 @@ export function QuoteForm({
         throw new Error(typeof result.error === "string" ? result.error : "We could not send your enquiry. Please try again.");
       }
       setConfirmationSent(result.confirmationSent === true);
+      setStudioNotified(result.studioNotified === true);
       setEmailSent(true);
     } catch (error) {
       setEmailError(error instanceof Error ? error.message : "We could not send your enquiry. Please try again.");
@@ -211,11 +214,14 @@ export function QuoteForm({
         {emailError && <p role="alert" className="field-error mt-3">{emailError}</p>}
         {emailSent && (
           <div role="status" className="mt-4 rounded-sm border border-primary/30 bg-secondary p-4">
-            <p className="text-sm font-semibold">Your enquiry has been sent successfully.</p>
+            <p className="text-sm font-semibold">Your enquiry has been securely recorded.</p>
             <p className="text-xs text-muted-foreground mt-2">
+              {studioNotified
+                ? "Our team has also been notified."
+                : "The enquiry is saved, but our automatic studio notification did not go through. Please contact us directly at " + site.email + " as a backup."}
               {confirmationSent
-                ? "A confirmation email has also been sent to your inbox."
-                : "Your enquiry reached our team. If you do not receive a confirmation email, we will still follow up using your preferred contact method."}
+                ? " A confirmation email has also been sent to your inbox."
+                : " An email receipt could not be sent this time."}
             </p>
           </div>
         )}
