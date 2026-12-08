@@ -10,7 +10,7 @@ This file records verified implementation work for the existing NEXTDOOR ADS app
 - Initial market: Tanzania, with East Africa as the next expansion market.
 - Core audience: small businesses and growing brands.
 - Brand direction: forest green and lime green.
-- Existing stack retained: TanStack Start, React, TypeScript, Tailwind CSS, Vercel, Supabase project, and Resend. This is not a rebuild.
+- Existing stack retained: TanStack Start, React, TypeScript, Tailwind CSS, Vercel, Supabase, and Resend. This is not a rebuild.
 
 ## Completed implementation
 
@@ -27,63 +27,87 @@ Commits:
 - `50ed196b3b4a5d66be1d00b35cf7dfbb3a8ab637` — Add Products to primary navigation.
 - `6c17dbe80461e2da6fc538775a8ca2a5a0f4dbf8` — Polish Products catalogue route.
 
-### 2. Enquiry delivery improvements
+### 2. Enquiry delivery and protection
 
 - Updated `src/routes/api.quote.ts`.
-- Kept server-side Zod validation and studio notification through Resend.
-- Added a separate customer receipt email after the studio notification succeeds.
-- Customer confirmation is best-effort: a temporary receipt-email failure does not discard a successfully delivered studio enquiry.
-- Added the honeypot check to the endpoint. A filled honeypot is silently accepted without sending email.
-- Kept the recipient address server-controlled; the browser cannot choose the studio inbox.
-- Kept customer-provided values escaped before inserting them into HTML email.
-- Updated `src/components/quote-form.tsx` to show whether the customer confirmation email was also sent.
-- Updated `README.md` with the email workflow and current limitations.
+- Kept server-side Zod validation and server-controlled studio recipient.
+- Added a separate customer receipt email attempt.
+- Added server-side honeypot handling; automated submissions that fill the hidden field are silently ignored.
+- Kept HTML escaping for customer-supplied email content.
+- Kept a best-effort in-memory per-instance request limit.
+- Updated `src/components/quote-form.tsx` to show the result of database capture, studio notification, and customer receipt separately.
 
 Commits:
 - `9138123e51a256f5c37d9cd51722d3dafdce98ab` — Send customer confirmation for project enquiries.
 - `63604c8f24dfc49cebdd5d65190a332c8250904e` — Show customer email confirmation status.
 - `54541ad9308d1e68f3b3f4708e1e26a766a8f81c` — Document customer enquiry confirmation workflow.
+- `58a5a14a0e77b4832118251a0766c48424a28fad` — Persist project enquiries securely in Supabase.
+- `a2e99f9697ae8fedad90bb19f4e94314ed618117` — Reflect saved lead and notification delivery status.
+
+### 3. Persistent lead capture in Supabase
+
+- Added the `public.client_enquiries` table to the existing `nextdoor-ads` Supabase project.
+- Migration: `20261208104805_create_client_enquiries`.
+- Captures customer name, business, email, phone, selected service, budget, preferred contact method, project description, and optional AI audit report.
+- Includes lead status, internal notes, and follow-up timestamp fields for the admin workflow that will be built next.
+- Added indexes for chronological enquiry listing and status-based filtering.
+- Enabled RLS.
+- Granted `anon` and `authenticated` INSERT only; public users cannot read, update, or delete enquiry records.
+- Granted full table access to the server-side `service_role` only.
+- The public insert policy enforces the default `new` status and prevents public callers from setting internal notes or follow-up dates.
+- API endpoint now saves the lead with the Supabase publishable key; no service-role key was added to the application or browser.
+- Database verification: a test INSERT under the `anon` role succeeded inside a transaction that was rolled back. The attempted INSERT ... RETURNING was correctly denied because public SELECT is intentionally not granted.
+- Supabase security advisor returned no findings after the migration.
+
+Migration was applied directly to the hosted project and recorded in Supabase migration history. No destructive changes were made to the existing Nextdoor Plus tables or policies.
+
+### 4. Documentation
+
+- Updated `README.md` with the current Products, enquiry email, Supabase capture, access-control, verification, and outstanding-work details.
+- Added this implementation log at `docs/NEXTDOOR_ADS_IMPLEMENTATION_LOG.md`.
+
+Commits:
+- `def9e7a87d5c001d7286fe542ef445b1d9c464e8` — Add ongoing Nextdoor Ads implementation log.
+- `3a34ead4eb03522a66884cf700b935a7cc63d506` — Document secure Supabase enquiry storage.
+- The current log update is committed separately after this revision.
 
 ## Deployment verification
 
 - Vercel project: `nextdoor-ads`.
 - Production alias: https://nextdoor-ads.vercel.app
-- Latest verified deployment at the time of this log: READY.
-- Deployment ID: `dpl_4puvq1TQu2m78oe6qvag3bLxkBet`.
-- Deployed commit: `54541ad9308d1e68f3b3f4708e1e26a766a8f81c`.
-- Vercel reports the production alias on that deployment with no alias error.
-- A live form submission and receipt delivery have not yet been performed as part of this implementation session. Environment-variable presence was checked without exposing secret values; actual Resend delivery still needs a controlled test.
+- Last verified code deployment before the documentation-only commits: READY.
+- Deployment ID: `dpl_725Afq4EMtMnNKFGgWibUm2bxmq8`.
+- Deployed commit: `a2e99f9697ae8fedad90bb19f4e94314ed618117`.
+- Vercel reports the production alias with no alias error.
+- The Supabase migration is applied and the insert-only RLS policy has been tested.
+- A controlled production form submission and actual Resend inbox delivery have not yet been performed in this session.
 
 ## Existing infrastructure observed
 
-- Vercel production environment includes entries for `RESEND_API_KEY`, `RESEND_TO_EMAIL`, `GEMINI_API_KEY`, `VITE_SUPABASE_URL`, and `VITE_SUPABASE_PUBLISHABLE_KEY`. Secret values were not read or exposed.
+- Vercel production environment has entries for `RESEND_API_KEY`, `RESEND_TO_EMAIL`, `GEMINI_API_KEY`, `VITE_SUPABASE_URL`, and `VITE_SUPABASE_PUBLISHABLE_KEY`. Secret values were not read or exposed.
 - Supabase project `nextdoor-ads` is active and healthy.
-- Its current public schema includes `profiles`, `workspaces`, `workspace_members`, `opportunities`, `saved_opportunities`, `opportunity_activity`, and `opportunity_submissions`, all with RLS enabled.
-- No dedicated client enquiry / CRM table was found in the current public schema.
-- Existing database migrations include the Nextdoor Plus core schema and opportunity-intake/RLS migrations. These should be preserved; no database migration has been applied for the client CRM.
-- The current quote flow sends email but does not yet persist enquiry records.
+- Existing public tables include `profiles`, `workspaces`, `workspace_members`, `opportunities`, `saved_opportunities`, `opportunity_activity`, and `opportunity_submissions`, all with RLS enabled.
+- Existing Nextdoor Plus schema and migrations were preserved.
 
 ## Not yet implemented
 
-- Durable enquiry / lead records in Supabase.
-- Admin-only lead inbox, assignment, statuses, notes, and follow-up reminders.
+- Admin-only lead inbox, assignment, status management, internal notes UI, and follow-up reminders.
 - Customer authentication and a client portal.
-- Business profiles and customer workspaces for the creative-services workflow.
+- Business profiles and customer workspaces for creative-service delivery.
 - Project records, file delivery, approval/revision history, quotes, invoices, and payment tracking.
 - Persistent rate limiting / Turnstile protection.
 - Subscription billing, referral tracking, and customer retention analytics.
 - Real product artwork previews and confirmed package prices.
-- A controlled end-to-end test confirming both studio and customer emails arrive in the intended inboxes.
+- Controlled end-to-end production test confirming the row is stored and both studio and customer emails arrive.
 
 ## Next implementation sequence
 
-1. Map the existing Supabase auth, RLS helper functions, and workspace policies before extending the database.
-2. Add a dedicated enquiries data model and secure server-side write path without exposing service credentials.
-3. Build a server-protected admin lead inbox with status changes and follow-up notes.
-4. Add customer accounts and a lightweight client project hub.
-5. Add project files, creative review, approval/revision history, and quote/invoice records.
-6. Add billing and recurring packages only after the core client workflow is reliable.
-7. Add real catalogue artwork and final pricing when owner-approved assets and figures are supplied.
+1. Build a server-protected admin lead inbox using a verified server-side admin role; do not expose the current public insert policy to read records.
+2. Add lead status changes, assignment, internal notes, and follow-up reminders behind admin authorization.
+3. Add customer accounts and a lightweight client project hub.
+4. Add project files, creative review, approval/revision history, and quote/invoice records.
+5. Add billing and recurring packages only after the core client workflow is reliable.
+6. Add real catalogue artwork and final pricing when owner-approved assets and figures are supplied.
 
 ## Safety and release notes
 
