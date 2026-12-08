@@ -183,3 +183,11 @@ The first behavior-level replay exposed a migration-source gap: workspace and su
 - Bounded PostgreSQL connection establishment in the disposable migration replay runner with an explicit five-second `psql --connect-timeout` setting. This prevents CI or a local verification run from hanging indefinitely when its approved loopback database is unavailable.
 - Extended the migration-target guard regression script with a positive-path check: an approved `localhost` / `nextdoor_plus_test` configuration must invoke the mocked client and pass the five-second timeout argument. Existing negative-path cases still prove unsafe targets are rejected before client invocation.
 - This is test-runner hardening only. It does not change application runtime, Supabase credentials, database schema or the connected Supabase project.
+
+
+### Migration timeout portability correction — 8 December 2026
+
+- Inspected the completed GitHub Actions run for the previous feature head. The guard regression suite passed, but the PostgreSQL 17 replay failed before applying migrations because `psql` does not support the `--connect-timeout` CLI option (the option was mistakenly borrowed from another PostgreSQL client).
+- Replaced that unsupported flag with libpq's `PGCONNECT_TIMEOUT=5` environment setting, which is inherited by `psql` and bounds connection establishment without relying on a non-existent CLI argument.
+- Extended the mocked-client guard test to assert the timeout environment value is exactly five seconds and that the unsupported flag is absent.
+- This is confined to disposable CI/local verification. No production database, application runtime, Supabase credential or live migration was changed. Fresh CI is required to confirm the correction.
