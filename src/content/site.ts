@@ -11,6 +11,7 @@ export const nav = [
   { label: "Home", to: "/" },
   { label: "About Us", to: "/about" },
   { label: "Services", to: "/services" },
+  { label: "Products", to: "/products" },
   { label: "Portfolio", to: "/portfolio" },
   { label: "Our Process", to: "/process" },
   { label: "Pricing", to: "/pricing" },
