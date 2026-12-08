@@ -55,13 +55,26 @@ Commits:
 - Granted `anon` and `authenticated` INSERT only; public users cannot read, update, or delete enquiry records.
 - Granted full table access to the server-side `service_role` only.
 - The public insert policy enforces the default `new` status and prevents public callers from setting internal notes or follow-up dates.
-- API endpoint now saves the lead with the Supabase publishable key; no service-role key was added to the application or browser.
+- API endpoint now saves the lead with the Supabase publishable key; it reads build-time Vite variables first and falls back to the server-side `SUPABASE_URL` / `SUPABASE_PUBLISHABLE_KEY` convention already used by the generated integration. No service-role key was added to the application or browser.
 - Database verification: a test INSERT under the `anon` role succeeded inside a transaction that was rolled back. The attempted INSERT ... RETURNING was correctly denied because public SELECT is intentionally not granted.
 - Supabase security advisor returned no findings after the migration.
 
-Migration was applied directly to the hosted project and recorded in Supabase migration history. No destructive changes were made to the existing Nextdoor Plus tables or policies.
+Migration `20261208104805_create_client_enquiries` was applied directly to the hosted project and recorded in Supabase migration history. No destructive changes were made to the existing Nextdoor Plus tables or policies.
 
-### 4. Documentation
+### 4. Protected studio lead inbox
+
+- Added `src/routes/admin.index.tsx` at `/admin`.
+- Added email magic-link sign-in using the existing Supabase Auth client; it requires an existing account.
+- The page checks the existing `public.is_platform_admin()` RPC before requesting any enquiry rows.
+- Added status updates, follow-up date, and internal notes editing.
+- The page is not linked in public navigation and sends `noindex,nofollow`.
+- Added an administrator-only SELECT policy and administrator-only UPDATE policy on `client_enquiries`, using the existing `private.is_platform_admin()` helper.
+- Authenticated users receive SELECT/UPDATE grants, but RLS returns no lead access unless the server-managed `private.platform_admins` allowlist includes their user ID.
+- Migration: `20261208105119_admin_access_client_enquiries`.
+- Verification: the public admin-check RPC is executable by authenticated users; RLS policies are present; Supabase security advisor returned no findings.
+- Important setup blocker: the platform admin allowlist currently contains zero users. No account can view leads until the owner identifies the Supabase Auth account to authorize. This has intentionally not been guessed or auto-assigned.
+
+### 5. Documentation
 
 - Updated `README.md` with the current Products, enquiry email, Supabase capture, access-control, verification, and outstanding-work details.
 - Added this implementation log at `docs/NEXTDOOR_ADS_IMPLEMENTATION_LOG.md`.
@@ -69,6 +82,9 @@ Migration was applied directly to the hosted project and recorded in Supabase mi
 Commits:
 - `def9e7a87d5c001d7286fe542ef445b1d9c464e8` — Add ongoing Nextdoor Ads implementation log.
 - `3a34ead4eb03522a66884cf700b935a7cc63d506` — Document secure Supabase enquiry storage.
+- `9a3719aeafbffbdd784e4e96f030324c41e86b2c` — Align server Supabase configuration with app integration.
+- `82214d7e58d706c4fe2fcfbd4c6a7abef01218ae` — Add protected studio enquiry management dashboard.
+- `167d98784e338ca37ed571686b64ad2c1b2d53a1` — Document protected studio admin dashboard.
 - The current log update is committed separately after this revision.
 
 ## Deployment verification
@@ -91,7 +107,8 @@ Commits:
 
 ## Not yet implemented
 
-- Admin-only lead inbox, assignment, status management, internal notes UI, and follow-up reminders.
+- Administrator allowlist activation for the owner's Supabase Auth account.
+- Lead assignment and follow-up reminder notifications (the current dashboard stores follow-up dates but does not send reminders).
 - Customer authentication and a client portal.
 - Business profiles and customer workspaces for creative-service delivery.
 - Project records, file delivery, approval/revision history, quotes, invoices, and payment tracking.
@@ -102,12 +119,13 @@ Commits:
 
 ## Next implementation sequence
 
-1. Build a server-protected admin lead inbox using a verified server-side admin role; do not expose the current public insert policy to read records.
-2. Add lead status changes, assignment, internal notes, and follow-up reminders behind admin authorization.
-3. Add customer accounts and a lightweight client project hub.
-4. Add project files, creative review, approval/revision history, and quote/invoice records.
-5. Add billing and recurring packages only after the core client workflow is reliable.
-6. Add real catalogue artwork and final pricing when owner-approved assets and figures are supplied.
+1. Add the owner's existing Supabase Auth user ID to `private.platform_admins` after the owner confirms the correct account.
+2. Run a controlled admin login and verify that only the allowlisted account can view and update leads.
+3. Add lead assignment and automated follow-up reminders.
+4. Add customer accounts and a lightweight client project hub.
+5. Add project files, creative review, approval/revision history, and quote/invoice records.
+6. Add billing and recurring packages only after the core client workflow is reliable.
+7. Add real catalogue artwork and final pricing when owner-approved assets and figures are supplied.
 
 ## Safety and release notes
 
