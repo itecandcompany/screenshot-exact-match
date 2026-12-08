@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { createClient } from "@supabase/supabase-js";
 import { quoteSchema } from "@/content/quote";
 import { services } from "@/content/services";
 
@@ -38,14 +39,6 @@ export const Route = createFileRoute("/api/quote")({
   server: {
     handlers: {
       POST: async ({ request }) => {
-        const apiKey = process.env["RESEND_API_KEY"];
-        const recipient = process.env["RESEND_TO_EMAIL"];
-        const sender = process.env["RESEND_FROM_EMAIL"] || "NEXTDOOR ADS <onboarding@resend.dev>";
-
-        if (!apiKey || !recipient) {
-          return json({ error: "The enquiry email service is not configured yet. Please contact us directly." }, 503);
-        }
-
         let body: unknown;
         try {
           body = await request.json();
@@ -63,11 +56,12 @@ export const Route = createFileRoute("/api/quote")({
           return json({ error: "Some enquiry details are missing or invalid. Please review the form." }, 400);
         }
 
-        // Honeypot: silently accept automated submissions without sending email.
+        // Honeypot: silently accept automated submissions without sending email or storing a lead.
         if (parsed.data.website) {
-          return json({ success: true, confirmationSent: false });
+          return json({ success: true, confirmationSent: false, studioNotified: false });
         }
 
+        const data = parsed.data;
         const auditReport = typeof payload.auditReport === "string"
           ? payload.auditReport.slice(0, 20000)
           : "";
@@ -82,54 +76,99 @@ export const Route = createFileRoute("/api/quote")({
         recent.push(now);
         requests.set(clientIp, recent);
 
-        const data = parsed.data;
-        const serviceName = services.find((service) => service.slug === data.service)?.title || data.service;
-        const subject = `New project enquiry — ${data.business}`;
-        const lines = [
-          "NEW PROJECT ENQUIRY — NEXTDOOR ADS",
-          "",
-          `Name: ${data.name}`,
-          `Business: ${data.business}`,
-          `Email: ${data.email}`,
-          `Phone / WhatsApp: ${data.phone}`,
-          `Service: ${serviceName}`,
-          `Budget: ${data.budget}`,
-          `Preferred contact: ${data.contact}`,
-          "",
-          "PROJECT DETAILS",
-          data.description,
-          auditReport ? "\n\n" + auditReport : "",
-        ];
-        const textBody = lines.join("\n");
-        const htmlBody = `<h2>New project enquiry — NEXTDOOR ADS</h2><dl>${[
-          ["Name", data.name],
-          ["Business", data.business],
-          ["Email", data.email],
-          ["Phone / WhatsApp", data.phone],
-          ["Service", serviceName],
-          ["Budget", data.budget],
-          ["Preferred contact", data.contact],
-        ].map(([label, value]) => `<dt><strong>${escapeHtml(label)}</strong></dt><dd>${escapeHtml(value)}</dd>`).join("")}</dl><h3>Project details</h3><p>${escapeHtml(data.description).replace(/\n/g, "<br>")}</p>${auditReport ? `<h3>AI brand audit</h3><pre style="white-space:pre-wrap;font-family:inherit">${escapeHtml(auditReport)}</pre>` : ""}`;
+        const supabaseUrl = process.env["VITE_SUPABASE_URL"];
+        const supabaseKey = process.env["VITE_SUPABASE_PUBLISHABLE_KEY"];
+        if (!supabaseUrl || !supabaseKey) {
+          console.error("Client enquiry storage is not configured");
+          return json({ error: "Our enquiry system is temporarily unavailable. Please contact us directly." }, 503);
+        }
 
-        try {
-          const response = await sendResendEmail(apiKey, {
-            from: sender,
-            to: [recipient],
-            reply_to: data.email,
-            subject,
-            text: textBody,
-            html: htmlBody,
+        // Use only the publishable key. RLS permits public INSERTs with status=new,
+        // while SELECT/UPDATE/DELETE remain unavailable to anonymous browser users.
+        const supabase = createClient(supabaseUrl, supabaseKey, {
+          auth: {
+            autoRefreshToken: false,
+            persistSession: false,
+            detectSessionInUrl: false,
+          },
+        });
+
+        const { error: storageError } = await supabase
+          .from("client_enquiries")
+          .insert({
+            name: data.name,
+            business: data.business,
+            email: data.email,
+            phone: data.phone,
+            service: data.service,
+            budget: data.budget,
+            preferred_contact: data.contact,
+            description: data.description,
+            audit_report: auditReport,
           });
 
-          if (!response.ok) {
-            const detail = await response.text().catch(() => "");
-            console.error("Resend quote delivery failed", response.status, detail.slice(0, 500));
-            return json({ error: "We could not send your enquiry just now. Please try again or contact us directly." }, 502);
-          }
+        if (storageError) {
+          console.error("Client enquiry storage failed", storageError.code, storageError.message);
+          return json({ error: "We could not record your enquiry just now. Please try again or contact us directly." }, 503);
+        }
 
-          // The studio notification is the primary delivery. A customer confirmation is
-          // best-effort so a temporary confirmation-email failure never loses a valid lead.
-          let confirmationSent = false;
+        const serviceName = services.find((service) => service.slug === data.service)?.title || data.service;
+        const apiKey = process.env["RESEND_API_KEY"];
+        const recipient = process.env["RESEND_TO_EMAIL"];
+        const sender = process.env["RESEND_FROM_EMAIL"] || "NEXTDOOR ADS <onboarding@resend.dev>";
+        let studioNotified = false;
+        let confirmationSent = false;
+
+        if (apiKey && recipient) {
+          const lines = [
+            "NEW PROJECT ENQUIRY — NEXTDOOR ADS",
+            "",
+            `Name: ${data.name}`,
+            `Business: ${data.business}`,
+            `Email: ${data.email}`,
+            `Phone / WhatsApp: ${data.phone}`,
+            `Service: ${serviceName}`,
+            `Budget: ${data.budget}`,
+            `Preferred contact: ${data.contact}`,
+            "",
+            "PROJECT DETAILS",
+            data.description,
+            auditReport ? "\n\n" + auditReport : "",
+          ];
+
+          const htmlBody = `<h2>New project enquiry — NEXTDOOR ADS</h2><dl>${[
+            ["Name", data.name],
+            ["Business", data.business],
+            ["Email", data.email],
+            ["Phone / WhatsApp", data.phone],
+            ["Service", serviceName],
+            ["Budget", data.budget],
+            ["Preferred contact", data.contact],
+          ].map(([label, value]) => `<dt><strong>${escapeHtml(label)}</strong></dt><dd>${escapeHtml(value)}</dd>`).join("")}</dl><h3>Project details</h3><p>${escapeHtml(data.description).replace(/\n/g, "<br>")}</p>${auditReport ? `<h3>AI brand audit</h3><pre style="white-space:pre-wrap;font-family:inherit">${escapeHtml(auditReport)}</pre>` : ""}`;
+
+          try {
+            const response = await sendResendEmail(apiKey, {
+              from: sender,
+              to: [recipient],
+              reply_to: data.email,
+              subject: `New project enquiry — ${data.business}`,
+              text: lines.join("\n"),
+              html: htmlBody,
+            });
+            if (!response.ok) {
+              const detail = await response.text().catch(() => "");
+              console.error("Resend studio notification failed", response.status, detail.slice(0, 500));
+            } else {
+              studioNotified = true;
+            }
+          } catch (error) {
+            console.error("Studio notification request failed", error instanceof Error ? error.message : "unknown");
+          }
+        } else {
+          console.error("Resend studio notification is not configured");
+        }
+
+        if (apiKey) {
           try {
             const confirmation = await sendResendEmail(apiKey, {
               from: sender,
@@ -138,7 +177,7 @@ export const Route = createFileRoute("/api/quote")({
               text: [
                 `Hello ${data.name},`,
                 "",
-                "Thank you for contacting NEXTDOOR ADS. Your project enquiry has reached our team.",
+                "Thank you for contacting NEXTDOOR ADS. Your project enquiry has been securely recorded.",
                 "",
                 `Business: ${data.business}`,
                 `Service: ${serviceName}`,
@@ -148,7 +187,7 @@ export const Route = createFileRoute("/api/quote")({
                 "Your Brand. Our Creativity. More Impact.",
                 "NEXTDOOR ADS",
               ].join("\n"),
-              html: `<div style="font-family:Arial,sans-serif;line-height:1.6;color:#173b2b;max-width:600px;margin:auto"><h2>We’ve received your enquiry.</h2><p>Hello ${escapeHtml(data.name)},</p><p>Thank you for contacting <strong>NEXTDOOR ADS</strong>. Your project enquiry has reached our team.</p><div style="background:#f2f7f1;padding:16px;border-radius:8px"><p><strong>Business:</strong> ${escapeHtml(data.business)}</p><p><strong>Service:</strong> ${escapeHtml(serviceName)}</p></div><p>We’ll review the details and follow up using your preferred contact method.</p><p><strong>Your Brand. Our Creativity. More Impact.</strong><br>NEXTDOOR ADS</p></div>`,
+              html: `<div style="font-family:Arial,sans-serif;line-height:1.6;color:#173b2b;max-width:600px;margin:auto"><h2>We’ve received your enquiry.</h2><p>Hello ${escapeHtml(data.name)},</p><p>Thank you for contacting <strong>NEXTDOOR ADS</strong>. Your project enquiry has been securely recorded.</p><div style="background:#f2f7f1;padding:16px;border-radius:8px"><p><strong>Business:</strong> ${escapeHtml(data.business)}</p><p><strong>Service:</strong> ${escapeHtml(serviceName)}</p></div><p>We’ll review the details and follow up using your preferred contact method.</p><p><strong>Your Brand. Our Creativity. More Impact.</strong><br>NEXTDOOR ADS</p></div>`,
             });
             if (!confirmation.ok) {
               const detail = await confirmation.text().catch(() => "");
@@ -159,12 +198,9 @@ export const Route = createFileRoute("/api/quote")({
           } catch (error) {
             console.error("Customer confirmation request failed", error instanceof Error ? error.message : "unknown");
           }
-
-          return json({ success: true, confirmationSent });
-        } catch (error) {
-          console.error("Quote email request failed", error instanceof Error ? error.message : "unknown");
-          return json({ error: "The email service did not respond. Please try again shortly." }, 502);
         }
+
+        return json({ success: true, confirmationSent, studioNotified });
       },
     },
   },
