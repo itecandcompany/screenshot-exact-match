@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { ArrowUpRight, ImagePlus, MessageCircle, Package, Sparkles } from "lucide-react";
+import { ArrowUpRight, ImagePlus, MessageCircle, Package } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { PageIntro } from "@/components/agency";
 import { seo, site } from "@/content/site";
@@ -36,7 +36,7 @@ export const Route = createFileRoute("/products/")({
 });
 
 function Products() {
-  const whatsapp = /^\\d{8,15}$/.test(site.whatsapp)
+  const whatsapp = /^\d{8,15}$/.test(site.whatsapp)
     ? `https://wa.me/${site.whatsapp}?text=${encodeURIComponent("Hello NEXTDOOR ADS, I'd like to order a creative product for my business.")}`
     : undefined;
 
