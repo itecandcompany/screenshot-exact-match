@@ -67,7 +67,7 @@ This migration is committed but has **not** been applied to the existing Supabas
 
 ## Disposable PostgreSQL migration replay
 
-The Nextdoor Plus CI workflow starts an ephemeral PostgreSQL 17 service, creates only the minimal `auth.users`/`auth.uid()` contract and Supabase API roles needed for migration execution, then replays every SQL file in `supabase/migrations` in filename order. The reusable runner is `scripts/verify-nextdoor-plus-migrations.sh`.
+The Nextdoor Plus CI workflow starts an ephemeral PostgreSQL 17 service, creates only the minimal `auth.users`/`auth.uid()` contract and Supabase API roles needed for migration execution, then replays every SQL file in `supabase/migrations` in filename order. The reusable runner is `scripts/verify-nextdoor-plus-migrations.sh`. Its companion `scripts/test-nextdoor-plus-migration-guard.sh` exercises rejected remote/fallback targets and accepted IPv4/IPv6 loopback targets, including the five-second libpq connection timeout; unsafe configurations are asserted not to invoke `psql`.
 
 After replay it asserts:
 
