@@ -87,4 +87,34 @@ if grep -Fq -- "--connect-timeout" "$tmp_dir/psql-args"; then
 fi
 printf 'Accepted loopback target with bounded libpq connection timeout\n'
 
+
+# IPv6 loopback is also a valid local-only destination. Exercise both the
+# hostname and explicit address path so future guard edits cannot accidentally
+# reject the PostgreSQL service's IPv6 listener or permit a remote fallback.
+rm -f "$tmp_dir/psql-called"
+if ! env -i \
+  PATH="$mock_bin:/usr/bin:/bin" \
+  PSQL_MARKER="$tmp_dir/psql-called" \
+  PSQL_ARGS_MARKER="$tmp_dir/psql-args-ipv6" \
+  PSQL_TIMEOUT_MARKER="$tmp_dir/psql-timeout-ipv6" \
+  PGHOST=::1 \
+  PGHOSTADDR=::1 \
+  PGDATABASE=nextdoor_plus_test \
+  PGPASSWORD=test \
+  bash "$repo_root/scripts/verify-nextdoor-plus-migrations.sh" \
+  >"$tmp_dir/ipv6-stdout" 2>"$tmp_dir/ipv6-stderr"; then
+  echo "Expected an explicit IPv6 loopback target to reach the mocked database client." >&2
+  cat "$tmp_dir/ipv6-stderr" >&2
+  exit 1
+fi
+if [[ ! -e "$tmp_dir/psql-called" ]]; then
+  echo "IPv6 loopback configuration did not invoke the database client." >&2
+  exit 1
+fi
+if [[ "$(cat "$tmp_dir/psql-timeout-ipv6")" != "5" ]]; then
+  echo "IPv6 loopback configuration did not retain PGCONNECT_TIMEOUT=5." >&2
+  exit 1
+fi
+printf 'Accepted explicit IPv6 loopback target with bounded libpq connection timeout\\n'
+
 echo "Nextdoor Plus migration target guard tests passed."
