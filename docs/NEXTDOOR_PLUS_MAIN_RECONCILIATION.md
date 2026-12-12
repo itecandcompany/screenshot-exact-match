@@ -42,3 +42,11 @@ Do not hand-edit the lockfile or add the package manifest entry alone.
 ## Release boundaries
 
 This review does not authorize a merge, production deployment, live Supabase migration, billing change, or production-site modification. Existing live database migrations remain subject to explicit release approval.
+
+
+## Latest progress — 12 December 2026
+
+- Reconciled `src/components/site-shell.tsx` against the current `main` version while retaining the Nextdoor Plus entry in desktop navigation, mobile navigation and the footer Explore list.
+- Preserved newer main-branch WhatsApp floating action/brand SVG behavior and shared header/footer structure; no public marketing copy, quote/contact routes, logo or brand palette was changed.
+- This is a focused shared-file reconciliation only. The full 61-commit branch divergence, SDK adoption and Bun lockfile remain separate work; no broad merge/rebase was attempted.
+- The change is committed on `feature/nextdoor-plus`; production build, route regression tests and preview checks must run before treating the integration as verified.
