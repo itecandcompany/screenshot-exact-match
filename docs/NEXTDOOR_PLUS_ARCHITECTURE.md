@@ -191,3 +191,8 @@ The first behavior-level replay exposed a migration-source gap: workspace and su
 - Replaced that unsupported flag with libpq's `PGCONNECT_TIMEOUT=5` environment setting, which is inherited by `psql` and bounds connection establishment without relying on a non-existent CLI argument.
 - Extended the mocked-client guard test to assert the timeout environment value is exactly five seconds and that the unsupported flag is absent.
 - This is confined to disposable CI/local verification. No production database, application runtime, Supabase credential or live migration was changed. Fresh CI is required to confirm the correction.
+
+
+## Public-site integration regression guard — 13 December 2026
+
+The shared public shell is intentionally part of the same NEXTDOOR ADS experience. The CI workflow runs `scripts/check-nextdoor-plus-site-shell.mjs` before database and application checks. It asserts that the Plus entry remains present exactly once in each of desktop navigation, mobile navigation and footer Explore, that selecting the mobile entry closes its sheet, and that the shared quote CTA, NEXTDOOR ADS home identity, WhatsApp action and branded SVG remain present. This is a source-level integration contract; it does not replace browser-level route/navigation QA, and it does not authorize production changes.

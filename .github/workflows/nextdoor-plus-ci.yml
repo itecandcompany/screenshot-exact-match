@@ -40,6 +40,9 @@ jobs:
       - name: Install dependencies
         run: bun install --frozen-lockfile
 
+      - name: Verify public shell keeps Nextdoor Plus integrated
+        run: node scripts/check-nextdoor-plus-site-shell.mjs
+
       - name: Test migration replay target guard rejects unsafe destinations
         run: bash scripts/test-nextdoor-plus-migration-guard.sh
 
