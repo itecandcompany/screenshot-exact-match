@@ -48,3 +48,33 @@ Do not apply these migrations as part of routine feature development. They chang
 - Reconcile the feature branch with current `main` without losing the shared public-site changes or Nextdoor Plus navigation.
 
 This audit contains no credentials, access tokens, or service-role material.
+
+## Fresh catalog privilege verification — 15 December 2026
+
+A second read-only inspection was performed against the connected project after confirming its project reference and PostgreSQL health. This queried `pg_class.relrowsecurity` and `information_schema.role_table_grants`; no database writes were issued.
+
+### RLS state
+
+RLS is enabled on all seven public Plus tables and on `private.platform_admins`.
+
+### Direct browser-role grants still present
+
+The live catalog confirms the least-privilege migration is not applied. In particular, the `anon` role still has the following direct table privileges:
+
+| Table | Live `anon` privileges |
+| --- | --- |
+| `profiles` | DELETE, INSERT, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE |
+| `workspaces` | DELETE, INSERT, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE |
+| `workspace_members` | DELETE, INSERT, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE |
+| `saved_opportunities` | DELETE, INSERT, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE |
+| `opportunity_activity` | DELETE, INSERT, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE |
+
+The `authenticated` role also retains broad privileges on these five tables. Its live grants are narrower on `opportunities` (INSERT, SELECT) and `opportunity_submissions` (INSERT, SELECT, UPDATE).
+
+This is a capability-hardening gap even though RLS is enabled: row policies remain the row-access boundary, but broad table grants expose unnecessary operations to PostgREST roles and increase the impact of any future policy mistake. The migration `20261127070000_nextdoor_plus_least_privilege_grants.sql` explicitly revokes these privileges and grants only the operations required by the workspace.
+
+### Required action and boundary
+
+Treat the least-privilege migration as a **high-priority production security change**. Before it is applied, review the full SQL and verify its grants against every client operation and SECURITY INVOKER RPC. Then obtain explicit release approval, arrange a recovery plan, apply in a controlled window, and immediately re-query the grants and exercise authenticated flows.
+
+Do not interpret RLS being enabled as proof that the direct-grant hardening is complete. Do not apply the migration during this development run; the user explicitly prohibited live database changes without approval.
