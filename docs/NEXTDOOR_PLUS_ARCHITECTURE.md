@@ -196,3 +196,9 @@ The first behavior-level replay exposed a migration-source gap: workspace and su
 ## Public-site integration regression guard — 13 December 2026
 
 The shared public shell is intentionally part of the same NEXTDOOR ADS experience. The CI workflow runs `scripts/check-nextdoor-plus-site-shell.mjs` before database and application checks. It asserts that the Plus entry remains present exactly once in each of desktop navigation, mobile navigation and footer Explore, that selecting the mobile entry closes its sheet, and that the shared quote CTA, NEXTDOOR ADS home identity, WhatsApp action and branded SVG remain present. This is a source-level integration contract; it does not replace browser-level route/navigation QA, and it does not authorize production changes.
+
+## Live database privilege gate — 15 December 2026
+
+A fresh read-only catalog check confirms RLS is enabled on the Plus tables, but the live project still has broad direct `anon` grants on `profiles`, `workspaces`, `workspace_members`, `saved_opportunities` and `opportunity_activity`. The `authenticated` role also retains broader-than-needed privileges on several of those tables. See [NEXTDOOR_PLUS_LIVE_MIGRATION_AUDIT.md](./NEXTDOOR_PLUS_LIVE_MIGRATION_AUDIT.md) for the exact grants.
+
+The committed `20261127070000_nextdoor_plus_least_privilege_grants.sql` migration is therefore a high-priority security gate, not merely cleanup. It remains unapplied. Do not deploy it without SQL review, a recovery plan, and explicit release approval. Re-verify the live role grants after any approved application.
