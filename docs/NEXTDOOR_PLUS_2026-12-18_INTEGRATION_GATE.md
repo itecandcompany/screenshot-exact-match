@@ -57,3 +57,20 @@ Perform the SDK and shared-branch reconciliation in a Bun-capable checkout with 
 ## Release boundary
 
 PR #1 remains draft. No merge, production deployment, live database migration, billing change, owner/admin provisioning, or production public-site modification was performed.
+
+
+## Verification refresh — 19 December 2026
+
+A fresh GitHub comparison and workflow lookup were performed against the actual PR head, rather than relying on earlier daily notes.
+
+- PR #1 remains open and draft; GitHub reports it is not mergeable while the branches are diverged.
+- Current feature head at review time: `c883e4db0b3c6744e24210268b04dec207974ff4`.
+- Current comparison: **136 commits ahead / 61 commits behind** `main` (merge base `07a078d63fe9fc3dab0bfdc1b80c8706cd05b43f`).
+- GitHub Actions run [#115 / 50237302470](https://github.com/itecandcompany/screenshot-exact-match/actions/runs/50237302470) completed successfully on this exact head on 19 December 2026. All workflow steps passed: frozen Bun install, public-shell integration guard, migration-target guard, disposable PostgreSQL 17 migration replay, focused ESLint, Vitest, production build, public-bundle credential scan, and focused Nextdoor Plus TypeScript check.
+- The CI run proves the committed migration chain and automated app checks pass in disposable CI. It does not apply the three pending migrations to the live Supabase project or replace live Auth/PostgREST acceptance testing.
+- The feature package manifest still does not declare `@supabase/supabase-js`; `main` does. The feature client is the existing direct Auth/PostgREST implementation at `src/lib/supabase/client.ts`. The SDK integration remains a planned migration, not a completed one.
+- No source/runtime code, dependency graph, lockfile, live database, or production site was changed as part of this verification refresh.
+
+### Corrected next step
+
+The latest CI is green, so do not repeat the already-passing migration/test maintenance work. The next meaningful implementation increment is a Bun-capable checkout that can reconcile the shared dependency graph and implement the SDK migration in one tested change. Keep the PR draft and preserve the public shell. Review the live least-privilege migration and the other two pending migrations separately; production application still requires explicit approval.
