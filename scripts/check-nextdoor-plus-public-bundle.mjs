@@ -70,6 +70,13 @@ try {
   if (/\b(?:process\.env|Deno\.env)\b/.test(source)) {
     fail("the browser Supabase client must not read server-side environment APIs.");
   }
+  if (
+    forbiddenNamePattern.test(source) ||
+    secretKeyPattern.test(source) ||
+    containsServiceRoleJwt(source)
+  ) {
+    fail("possible Supabase server credential material was found in the browser client source; values are intentionally not printed.");
+  }
 
   const bundleStat = await stat(bundleRoot).catch(() => null);
   if (!bundleStat?.isDirectory()) {
