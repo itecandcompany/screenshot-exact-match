@@ -107,10 +107,10 @@ These files restore the missing migration source history but are not claimed to 
 
 ## Known gaps and next work
 
-- The atomic-save migration `20261125090000_nextdoor_plus_atomic_saves.sql` is committed on the feature branch but has not been applied to the existing Supabase project. Apply it only after review and explicit release approval.
+- The atomic-save migration `20261125090000_nextdoor_plus_atomic_saves.sql`, least-privilege grants migration `20261127070000_nextdoor_plus_least_privilege_grants.sql`, and published-opportunity policy migration `20261202090000_nextdoor_plus_published_opportunity_policy.sql` are committed on the feature branch but are not recorded in the live Supabase migration ledger. All three are covered by disposable PostgreSQL 17 replay; that replay is not live deployment evidence. Apply them only after SQL review, authenticated acceptance testing, a recovery plan, and explicit release approval.
 - No published opportunities currently exist in the table. Member submissions are now supported, but an administrator must verify each original source before publication; do not add fabricated listings. Deadline status is computed at read time in the client and does not automatically rewrite database status; admins must still review source pages and close records when appropriate.
 - The first platform administrator must be provisioned manually after creating and confirming the owner account; see `docs/NEXTDOOR_PLUS_ADMIN_BOOTSTRAP.md`. The Supabase project currently has no auth users, so no admin has been seeded.
-- The first three original core migration SQL files have now been reconstructed from the live PostgreSQL catalog and the existing fourth hardening migration. These are schema-faithful restorations, not byte-for-byte copies of the unavailable originals; validate them on a disposable PostgreSQL/Supabase database before treating the clean-bootstrap chain as release-ready.
+- The first three original core migration SQL files have now been reconstructed from the live PostgreSQL catalog and the existing fourth hardening migration. These are schema-faithful restorations, not byte-for-byte copies of the unavailable originals; the disposable PostgreSQL 17 replay is the current clean-bootstrap validation, but live Auth/PostgREST and two-account QA remain separate release gates.
 - Verify email confirmation and password recovery end-to-end against the Supabase Auth redirect and SMTP settings.
 - Add automated tests for cross-workspace isolation and all write policies; client-side filtering, source validation, refresh coordination and profile-upsert behavior now have unit coverage.
 - Replace the small direct Auth/PostgREST wrapper with `@supabase/supabase-js` once the package and Bun lockfile can be regenerated together.
@@ -202,3 +202,13 @@ The shared public shell is intentionally part of the same NEXTDOOR ADS experienc
 A fresh read-only catalog check confirms RLS is enabled on the Plus tables, but the live project still has broad direct `anon` grants on `profiles`, `workspaces`, `workspace_members`, `saved_opportunities` and `opportunity_activity`. The `authenticated` role also retains broader-than-needed privileges on several of those tables. See [NEXTDOOR_PLUS_LIVE_MIGRATION_AUDIT.md](./NEXTDOOR_PLUS_LIVE_MIGRATION_AUDIT.md) for the exact grants.
 
 The committed `20261127070000_nextdoor_plus_least_privilege_grants.sql` migration is therefore a high-priority security gate, not merely cleanup. It remains unapplied. Do not deploy it without SQL review, a recovery plan, and explicit release approval. Re-verify the live role grants after any approved application.
+
+
+## Development checkpoint — 23 December 2026
+
+- Re-read the architecture, migration audit, SDK migration contract, feature-branch package manifest and current PR #1 metadata.
+- Reconfirmed that the feature branch is 139 commits ahead and 61 behind `main`; PR #1 remains open and draft. The branch is materially diverged, so do not use a blind merge or force-update.
+- The feature-branch `package.json` still does not declare `@supabase/supabase-js`, and the tracked `bun.lock` root dependency map also does not include it. The existing browser Auth/PostgREST wrapper remains the runtime implementation. The SDK migration contract is preparation only, not evidence that SDK adoption has happened.
+- Corrected the migration status above: three Plus migrations are committed but absent from the live ledger, including the published-opportunity policy migration. Their passing disposable PostgreSQL replay must not be described as live application.
+- No Bun resolver was available through the connected GitHub repository operation, so no dependency or lockfile was edited. No live Supabase SQL, Auth settings, administrator records, production website, deployment, billing, or PR merge was changed.
+- Next code increment remains a Bun-resolved SDK install and adapter migration in a Bun-capable checkout, followed by the full CI workflow and public-site regression checks.
