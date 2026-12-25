@@ -212,3 +212,14 @@ The committed `20261127070000_nextdoor_plus_least_privilege_grants.sql` migratio
 - Corrected the migration status above: three Plus migrations are committed but absent from the live ledger, including the published-opportunity policy migration. Their passing disposable PostgreSQL replay must not be described as live application.
 - No Bun resolver was available through the connected GitHub repository operation, so no dependency or lockfile was edited. No live Supabase SQL, Auth settings, administrator records, production website, deployment, billing, or PR merge was changed.
 - Next code increment remains a Bun-resolved SDK install and adapter migration in a Bun-capable checkout, followed by the full CI workflow and public-site regression checks.
+
+## Development checkpoint — 25 December 2026
+
+- Re-read this architecture document, the SDK migration contract, the feature-branch package manifest, the latest PR #1 metadata, and the current branch head.
+- GitHub reports `feature/nextdoor-plus` at `1f162dff93c6faf5e80b000a462b056210c6234a`, **140 commits ahead / 61 behind** `main`. PR #1 is open, draft and diverged. Do not blind-merge or force-update it.
+- GitHub Actions run [#119](https://github.com/itecandcompany/screenshot-exact-match/actions/runs/51264005968), created 23 December 2026 for this exact head, completed successfully. The workflow's lint, tests and production-build job passed.
+- The connected Supabase project lookup on 25 December 2026 returned **INACTIVE**. The migration-list request timed out, so the live migration ledger could not be freshly confirmed on this run. The security-advisor endpoint returned no lint findings, but because the project is inactive that response is not treated as a fresh live database security audit.
+- Do not restart the paused project, apply migrations, alter Auth settings, or create an administrator as part of this run. Live project access needs to be restored by the project owner; then re-run the migration ledger and role-grant catalog checks before considering any approved SQL change.
+- The feature branch still does not declare `@supabase/supabase-js`; `main` does. The existing custom Auth/PostgREST wrapper remains the actual runtime. No SDK or lockfile change was made because a Bun resolver is required and the available GitHub file operation cannot regenerate `bun.lock` safely.
+- The current source already contains the integrated `/plus` workspace, opportunity discovery, saving, activity, member submissions and admin review foundations. The next repository increment remains SDK adoption behind the existing adapter contract, in a Bun-capable checkout, after safely reconciling the 61-commit divergence and preserving shared public-site files.
+- No live SQL, project restart, Auth configuration, administrator provisioning, production deployment, billing change, PR merge, or public-site change was performed.
