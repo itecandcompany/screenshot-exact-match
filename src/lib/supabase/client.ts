@@ -1,4 +1,5 @@
 import { normalizeOpportunitySubmission, type OpportunitySubmissionDraft } from "@/lib/opportunity-submissions";
+import { validatePublicSupabaseConfig } from "@/lib/supabase/public-config";
 import {
   buildOpportunitySubmissionQuery,
   createOpportunitySubmissionPage,
@@ -115,11 +116,8 @@ export interface OpportunitySubmissionReviewResult {
 }
 
 function assertConfigured() {
-  if (!supabaseUrl || !supabaseKey) {
-    throw new Error(
-      "Nextdoor Plus is not connected yet. Add VITE_SUPABASE_URL and VITE_SUPABASE_PUBLISHABLE_KEY to the app environment.",
-    );
-  }
+  const configurationError = validatePublicSupabaseConfig(supabaseUrl, supabaseKey);
+  if (configurationError) throw new Error(configurationError);
 }
 
 function storeSession(session: AuthSession | null) {
