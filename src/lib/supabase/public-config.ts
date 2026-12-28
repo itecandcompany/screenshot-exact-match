@@ -32,7 +32,9 @@ function hasServiceRoleClaim(value: string): boolean {
   const parts = value.split(".");
   if (parts.length !== 3) return false;
   try {
-    const payload = parts[1].replace(/-/g, "+").replace(/_/g, "/");
+    const payloadPart = parts[1];
+    if (!payloadPart) return false;
+    const payload = payloadPart.replace(/-/g, "+").replace(/_/g, "/");
     const decoded = atob(payload.padEnd(Math.ceil(payload.length / 4) * 4, "="));
     const claims = JSON.parse(decoded) as { role?: unknown };
     return claims.role === "service_role";
