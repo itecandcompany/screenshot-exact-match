@@ -43,6 +43,9 @@ jobs:
       - name: Verify public shell keeps Nextdoor Plus integrated
         run: node scripts/check-nextdoor-plus-site-shell.mjs
 
+      - name: Verify critical Nextdoor Plus CI coverage stays enabled
+        run: node scripts/check-nextdoor-plus-ci-scope.mjs
+
       - name: Test migration replay target guard rejects unsafe destinations
         run: bash scripts/test-nextdoor-plus-migration-guard.sh
 
