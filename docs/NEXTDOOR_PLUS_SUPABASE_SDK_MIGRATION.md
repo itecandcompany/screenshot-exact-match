@@ -62,3 +62,23 @@ Create the SDK client in a browser-safe module with explicit auth storage/persis
 ## Release boundaries
 
 This migration contract authorizes repository work only. It does not authorize applying the three outstanding migrations to the live Supabase project, creating an administrator, changing Auth/SMTP redirect settings, deploying to production, merging PR #1, or changing billing. Live email confirmation/recovery and two-account PostgREST acceptance testing remain separate release gates after the intended owner account is confirmed.
+
+
+## Framework-specific SSR boundary — verified 1 January 2027
+
+The current official Supabase TanStack Start quickstart (updated 3 December 2026) installs both `@supabase/supabase-js` and `@supabase/ssr`, uses a browser client for browser components, and a cookie-aware server client for loaders/server functions. Supabase's current server-side auth guidance also notes that TanStack Start runs matched route `beforeLoad` and `loader` logic on the server for the initial request; protected routes must explicitly verify claims/session in their server-side route guard. Do not transplant Next.js middleware or cookie APIs into this repository.
+
+For this migration, keep the existing browser-only wrapper stable as the first adapter step. Introduce `@supabase/ssr` and a request-scoped server client only where an actual server loader/server function needs authenticated data. The server client must read/write the TanStack Start request's cookies using the supported Start server APIs, and server-only imports must remain behind server-function boundaries. Never put a service-role credential in either client; the server client uses the same public project URL and publishable key with the user's cookie-backed session. Do not create a long-lived module-global server client because cookies and auth identity are request-specific.
+
+References checked 1 January 2027:
+- Supabase, [Use Supabase with TanStack Start](https://supabase.com/docs/guides/getting-started/quickstarts/tanstack), updated 3 December 2026.
+- Supabase, [Create a Supabase client for SSR](https://supabase.com/docs/guides/auth/server-side/creating-a-client), current guidance checked 1 January 2027.
+
+## Run checkpoint — 1 January 2027
+
+- Re-read this contract, the architecture document, package manifest and CI workflow on `feature/nextdoor-plus`. The app is TanStack Start + React + TypeScript + Tailwind; the manifest still does not declare `@supabase/supabase-js` or `@supabase/ssr`, and the existing browser Auth/PostgREST wrapper remains in place.
+- GitHub comparison reports the feature branch is diverged from `main`: 150 commits ahead and 61 behind. Do not rebase or merge automatically; the branch contains shared public-shell changes and needs a reviewed integration plan.
+- The last known feature-branch head checkpoint `92bdbbcd782419750cbb7886e697c830848bb06f` has a successful push workflow, run #129. No pull-request-triggered workflow was returned for that SHA. This is historical evidence for that exact SHA only, not a check for any later commit.
+- The connected Supabase project `tptxzsynpiiewxmketob` currently reports `INACTIVE`. A fresh migration-ledger request timed out, so live migration history, grants and schema cannot be asserted. No database write, project resume, replacement project, billing action or live Auth change was attempted.
+- No package or lockfile change was made: a correct SDK dependency change requires Bun to resolve and regenerate the committed lockfile as one atomic repository change. The current environment did not provide a safe Bun checkout path through the connected GitHub file operations.
+- Next safe code step: complete the SDK adapter and Bun lockfile together in a Bun-capable checkout, keeping route/component contracts stable; then run the full CI workflow. Live two-account Auth/PostgREST acceptance remains blocked until the owner restores the existing project and it reports healthy.
