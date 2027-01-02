@@ -82,3 +82,19 @@ References checked 1 January 2027:
 - The connected Supabase project `tptxzsynpiiewxmketob` currently reports `INACTIVE`. A fresh migration-ledger request timed out, so live migration history, grants and schema cannot be asserted. No database write, project resume, replacement project, billing action or live Auth change was attempted.
 - No package or lockfile change was made: a correct SDK dependency change requires Bun to resolve and regenerate the committed lockfile as one atomic repository change. The current environment did not provide a safe Bun checkout path through the connected GitHub file operations.
 - Next safe code step: complete the SDK adapter and Bun lockfile together in a Bun-capable checkout, keeping route/component contracts stable; then run the full CI workflow. Live two-account Auth/PostgREST acceptance remains blocked until the owner restores the existing project and it reports healthy.
+
+
+## Run checkpoint — 2 January 2027
+
+- Re-reviewed PR #1, `docs/NEXTDOOR_PLUS_ARCHITECTURE.md`, this SDK migration contract, the feature-branch package manifest, the public-config validator/tests, the CI coverage guard, and the workflow file.
+- GitHub reports PR #1 is still open and draft, with `feature/nextdoor-plus` at `433e982b36f6ba6a9b385acfb7e7e55b699f5ef8`. The latest comparison is **151 commits ahead / 61 behind** `main`; the branches remain diverged and the PR is not mergeable. No rebase or merge was attempted.
+- Exact-head push workflow **#130** for `433e982` completed successfully on 1 January 2027. This validates the existing CI workflow at that SHA, including the disposable PostgreSQL 17 migration replay, lint, tests, production build, public-bundle scan and focused TypeScript job as configured. It does not validate any later commit.
+- A fresh connected-account lookup on 2 January reports the existing project `tptxzsynpiiewxmketob` (`nextdoor-ads`, `eu-west-1`, PostgreSQL 17.11) as **INACTIVE**. A direct migration-ledger lookup failed with a connection timeout. The live applied migration set and current grants therefore remain unverified on this run; older audit entries must not be treated as fresh evidence.
+- The feature-branch `package.json` still does not declare `@supabase/supabase-js` or `@supabase/ssr`. No package/lockfile change was made because the available repository operations do not provide a Bun checkout/resolver; adding a manifest entry without a Bun-generated lockfile would break frozen installs. The browser config contract remains limited to `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY`.
+- No project resume, SQL, live migration, Auth configuration, administrator bootstrap, billing action, production deployment, merge, or production public-site modification was performed.
+
+### Next safe increment
+
+1. Obtain a Bun-capable checkout of the exact feature head and implement the SDK adapter plus regenerated `bun.lock` atomically, preserving the existing Auth/session/account-switch/atomic-save contracts.
+2. Keep live Supabase operations blocked until the project owner restores the existing project and a fresh detail lookup reports `ACTIVE_HEALTHY`; then inspect the migration ledger and grants before proposing any DDL.
+3. Reconcile the 61-commit divergence through reviewed shared-file changes, retaining current `main` public-site behavior and all three Plus navigation entry points. Keep PR #1 draft until live Auth and two-account RLS acceptance gates pass.
